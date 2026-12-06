@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Penguji — Monitor Jatuh Motor{% endblock %}
+{% block title %}Penguji Simulator — Monitor Jatuh Motor{% endblock %}
 
 {% block content %}
 <div id="page-root" data-allowed-roles="tim">
@@ -34,7 +34,7 @@
       <div class="state-box state-box--danger" role="alert">
         <p class="section-label">Akses Ditolak</p>
         <p class="state-title">Anda tidak punya akses ke halaman ini</p>
-        <p class="state-message" id="guard-denied-message">Peran akun Anda tidak diizinkan membuka halaman penguji.</p>
+        <p class="state-message" id="guard-denied-message">Halaman penguji hanya untuk peran tim.</p>
         <div class="action-row">
           <a id="guard-back-link" class="btn btn-primary" href="/">Kembali</a>
           <button type="button" class="btn" data-action="logout">Keluar</button>
@@ -44,23 +44,153 @@
   </div>
 
   <div id="guard-content" class="hidden">
-    <header class="stub-header">
-      <h1 class="stub-header-title">HALAMAN UJI</h1>
-      <button type="button" class="btn" data-action="logout">Keluar</button>
-    </header>
-    <main class="stub-main">
-      <section class="stub-card">
-        <p class="section-label">Kerangka Halaman Uji</p>
-        <p class="state-title">Akses diterima untuk halaman <span class="mono">/uji</span></p>
-        <p class="state-message">
-          Masuk sebagai: <span id="guard-user-name">-</span> (<span id="guard-user-role" class="mono">-</span>)
-        </p>
+    <header id="app-header"></header>
+    <div id="disconnect-banner" class="disconnect-banner hidden" role="status">
+      Terputus dari Firebase. Menampilkan data terakhir yang diterima.
+    </div>
+
+    <main class="dashboard-main">
+      <div id="uji-error-box" class="state-box state-box--error hidden" role="alert">
+        <p class="section-label">Kesalahan Simulator</p>
+        <p class="state-title" id="uji-error-title">Gagal memproses data simulasi</p>
+        <p class="state-message" id="uji-error-message"></p>
+        <div class="action-row">
+          <button type="button" class="btn" data-action="retry">Coba Lagi</button>
+        </div>
+      </div>
+
+      <section class="surface-card surface-card--sim" aria-labelledby="uji-scenarios-title">
+        <div class="card-header-row">
+          <div>
+            <p class="section-label">M16 · Skenario Siap Pakai (Menulis ke /demo)</p>
+            <h2 id="uji-scenarios-title" class="state-title">Pilih Skenario Simulasi</h2>
+          </div>
+          <button type="button" id="btn-reset-sim" class="btn btn-danger">
+            Reset simulasi
+          </button>
+        </div>
+
+        <div class="scenario-grid" id="scenario-list">
+          <button type="button" class="btn scenario-btn" data-scenario="1" aria-pressed="false">
+            <span class="scenario-btn-title">1. Berkendara Normal</span>
+            <span class="scenario-btn-meta mono">4.2° · 312 RPM · 32.4 km/jam · NORMAL</span>
+          </button>
+          <button type="button" class="btn scenario-btn" data-scenario="2" aria-pressed="false">
+            <span class="scenario-btn-title">2. Belok Tajam</span>
+            <span class="scenario-btn-meta mono">52.0° · 300 RPM · 30.0 km/jam · WASPADA</span>
+          </button>
+          <button type="button" class="btn scenario-btn" data-scenario="3" aria-pressed="false">
+            <span class="scenario-btn-title">3. Parkir Miring</span>
+            <span class="scenario-btn-meta mono">70.0° · 0 RPM · NORMAL (roda diam)</span>
+          </button>
+          <button type="button" class="btn scenario-btn" data-scenario="4" aria-pressed="false">
+            <span class="scenario-btn-title">4. Jatuh Setelah Bergerak</span>
+            <span class="scenario-btn-meta mono">78.4° · 270→0 RPM · JATUH + Kejadian</span>
+          </button>
+          <button type="button" class="btn scenario-btn" data-scenario="5" aria-pressed="false">
+            <span class="scenario-btn-title">5. Perangkat Offline</span>
+            <span class="scenario-btn-meta mono">lastSeen diubah ke 30 dtk lalu</span>
+          </button>
+          <button type="button" class="btn scenario-btn" data-scenario="6" aria-pressed="false">
+            <span class="scenario-btn-title">6. Kirim Ulang (5x)</span>
+            <span class="scenario-btn-meta mono">Uji idempotensi dengan ID yang sama</span>
+          </button>
+        </div>
+
+        <div id="uji-feedback" class="state-box hidden" style="margin-top: 16px;" aria-live="polite">
+          <p class="section-label">Hasil Aksi Simulasi</p>
+          <p class="state-message" id="uji-feedback-message"></p>
+        </div>
       </section>
+
+      <div class="uji-two-col">
+        <section class="surface-card" aria-labelledby="uji-manual-title">
+          <p class="section-label">M17 · Pengisi Telemetri Manual</p>
+          <h2 id="uji-manual-title" class="state-title">Kendali Sudut dan Putaran Roda</h2>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-tilt" class="field-label">Sudut Kemiringan (MMA845x)</label>
+              <span id="slider-tilt-val" class="mono">4.2°</span>
+            </div>
+            <input id="slider-tilt" type="range" class="range-input" min="0" max="90" step="0.5" value="4.2">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-rpm" class="field-label">Putaran Roda (Hall A3144)</label>
+              <span id="slider-rpm-val" class="mono">312 RPM · 32.4 km/jam</span>
+            </div>
+            <input id="slider-rpm" type="range" class="range-input" min="0" max="500" step="5" value="312">
+          </div>
+
+          <div class="action-row">
+            <button type="button" id="btn-toggle-wheel" class="btn">
+              Roda berhenti (set 0 RPM)
+            </button>
+            <button type="button" id="btn-send-normal" class="btn">
+              Kirim NORMAL
+            </button>
+            <button type="button" id="btn-send-waspada" class="btn btn-warn">
+              Simulasikan WASPADA
+            </button>
+            <button type="button" id="btn-send-jatuh" class="btn btn-danger">
+              Simulasikan JATUH
+            </button>
+          </div>
+        </section>
+
+        <section class="surface-card" aria-labelledby="uji-state-title">
+          <div class="card-header-row">
+            <div>
+              <p class="section-label">M19 · Data Simulasi Aktif (/demo)</p>
+              <h2 id="uji-state-title" class="state-title">Ringkasan Perangkat Simulasi</h2>
+            </div>
+            <span id="uji-device-badge" class="status-badge hidden">-</span>
+          </div>
+
+          <div id="uji-loading-state" class="state-box" aria-live="polite">
+            <p class="state-title">Memuat data /demo...</p>
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line skeleton-line--short"></div>
+          </div>
+
+          <div id="uji-empty-state" class="state-box hidden">
+            <p class="state-title">Belum ada data simulasi</p>
+            <p class="state-message">
+              Node /demo kosong. Pilih salah satu skenario atau kirim telemetri manual untuk memulai simulasi.
+            </p>
+          </div>
+
+          <div id="uji-device-summary" class="hidden">
+            <div class="summary-grid">
+              <div>
+                <p class="metric-block-label">Sudut Kemiringan</p>
+                <p id="uji-sum-tilt" class="metric-block-value mono">-</p>
+              </div>
+              <div>
+                <p class="metric-block-label">Kecepatan / Putaran</p>
+                <p id="uji-sum-speed" class="metric-block-value mono">-</p>
+                <p id="uji-sum-rpm" class="meta-text mono">-</p>
+              </div>
+              <div>
+                <p class="metric-block-label">Mesin &amp; Buzzer</p>
+                <p id="uji-sum-actuator" class="state-message">-</p>
+              </div>
+              <div>
+                <p class="metric-block-label">Kejadian di /demo</p>
+                <p id="uji-sum-incidents" class="state-message mono">0 kejadian</p>
+              </div>
+            </div>
+            <p id="uji-sum-source" class="meta-text mono" style="margin-top: 16px;">-</p>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{{ url_for('static', filename='js/page-guard-stub.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/uji.js') }}"></script>
 {% endblock %}

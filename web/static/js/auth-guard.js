@@ -178,7 +178,7 @@ export function initLoginPage() {
 /**
  * Menjaga halaman terproteksi (/pengendara, /petugas, /uji) sesuai daftar peran (M2, M4).
  */
-export function guardPage(allowedRoles) {
+export function guardPage(allowedRoles, onAuthorized = null) {
   bindCommonActions();
 
   const loadingEl = document.getElementById("guard-loading");
@@ -199,6 +199,8 @@ export function guardPage(allowedRoles) {
     setVisible(errorEl, true);
     return;
   }
+
+  let initialized = false;
 
   onAuthStateChanged(auth, async (user) => {
     if (!user) {
@@ -232,6 +234,11 @@ export function guardPage(allowedRoles) {
 
       setVisible(loadingEl, false);
       setVisible(contentEl, true);
+
+      if (!initialized && typeof onAuthorized === "function") {
+        initialized = true;
+        onAuthorized({ user, profile });
+      }
     } catch {
       setVisible(loadingEl, false);
       errorTitle.textContent = "Gagal memeriksa izin akun";
