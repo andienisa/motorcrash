@@ -1,0 +1,191 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid && !data.exists()",
+        ".validate": "newData.hasChildren(['role', 'name']) && newData.child('role').val() == 'pengendara' && newData.child('name').isString() && newData.child('name').val().length > 0",
+        "role": { ".validate": "newData.val() == 'pengendara'" },
+        "name": { ".validate": "newData.isString() && newData.val().length > 0" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "devices": {
+      "$deviceId": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'pengendara' || root.child('users').child(auth.uid).child('role').val() == 'petugas' || root.child('users').child(auth.uid).child('role').val() == 'tim' || root.child('users').child(auth.uid).child('role').val() == 'perangkat')",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'perangkat' || root.child('users').child(auth.uid).child('role').val() == 'tim' || root.child('users').child(auth.uid).child('role').val() == 'pengendara')",
+        ".validate": "newData.hasChildren(['state', 'tiltDeg', 'rpm', 'speedKmh', 'engineOn', 'buzzer', 'lastSeen', 'source'])",
+        "name": { ".validate": "newData.isString()" },
+        "locationLabel": { ".validate": "newData.isString()" },
+        "locationLat": { ".validate": "newData.isNumber()" },
+        "locationLng": { ".validate": "newData.isNumber()" },
+        "state": {
+          ".validate": "newData.isString() && (newData.val() == 'NORMAL' || newData.val() == 'WASPADA' || newData.val() == 'JATUH')"
+        },
+        "tiltDeg": { ".validate": "newData.isNumber()" },
+        "rpm": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "speedKmh": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "engineOn": { ".validate": "newData.isBoolean()" },
+        "buzzer": {
+          ".validate": "newData.isString() && (newData.val() == 'OFF' || newData.val() == 'INTERMITTENT' || newData.val() == 'CONTINUOUS')"
+        },
+        "lastSeen": { ".validate": "newData.isNumber()" },
+        "source": { ".validate": "newData.isString()" },
+        "config": {
+          "tiltWarnDeg": { ".validate": "newData.isNumber()" },
+          "tiltFallDeg": { ".validate": "newData.isNumber()" },
+          "confirmMs": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "motionWindowMs": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "$other": { ".validate": false }
+        },
+        "rider": {
+          "name": { ".validate": "newData.isString()" },
+          "plate": { ".validate": "newData.isString()" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "incidents": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'pengendara' || root.child('users').child(auth.uid).child('role').val() == 'petugas' || root.child('users').child(auth.uid).child('role').val() == 'tim')",
+      "$incidentId": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'pengendara' || root.child('users').child(auth.uid).child('role').val() == 'petugas' || root.child('users').child(auth.uid).child('role').val() == 'tim')",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'perangkat' || root.child('users').child(auth.uid).child('role').val() == 'tim' || root.child('users').child(auth.uid).child('role').val() == 'pengendara') && !data.exists()",
+        ".validate": "newData.hasChildren(['deviceId', 'createdAt', 'peakTiltDeg', 'rpmAtFall', 'speedKmhAtFall', 'locationLabel', 'source', 'handling', 'call']) && $incidentId.beginsWith(newData.child('deviceId').val() + '-')",
+        "deviceId": { ".validate": "newData.isString() && newData.val().length > 0" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "peakTiltDeg": { ".validate": "newData.isNumber()" },
+        "rpmAtFall": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "speedKmhAtFall": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "locationLabel": { ".validate": "newData.isString()" },
+        "source": { ".validate": "newData.isString()" },
+        "handling": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() == 'petugas' && data.exists()",
+          ".validate": "newData.hasChildren(['status', 'updatedAt']) && ((!data.exists() && newData.child('status').val() == 'BARU' && !newData.child('updatedBy').exists()) || (data.exists() && newData.child('updatedBy').isString() && newData.child('updatedBy').val().length > 0 && ((data.child('status').val() == 'BARU' && newData.child('status').val() == 'DITERIMA') || (data.child('status').val() == 'DITERIMA' && newData.child('status').val() == 'MENUJU_LOKASI') || (data.child('status').val() == 'MENUJU_LOKASI' && newData.child('status').val() == 'DI_LOKASI') || (data.child('status').val() == 'DI_LOKASI' && newData.child('status').val() == 'SELESAI'))))",
+          "status": {
+            ".validate": "newData.isString() && (newData.val() == 'BARU' || newData.val() == 'DITERIMA' || newData.val() == 'MENUJU_LOKASI' || newData.val() == 'DI_LOKASI' || newData.val() == 'SELESAI')"
+          },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "updatedBy": { ".validate": "newData.isString() && newData.val().length > 0" },
+          "log": {
+            "$logId": {
+              ".validate": "newData.hasChildren(['status', 'by', 'at'])",
+              "status": { ".validate": "newData.isString()" },
+              "by": { ".validate": "newData.isString() && newData.val().length > 0" },
+              "at": { ".validate": "newData.isNumber()" },
+              "$other": { ".validate": false }
+            }
+          },
+          "$other": { ".validate": false }
+        },
+        "call": {
+          ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'petugas' || root.child('users').child(auth.uid).child('role').val() == 'tim') && data.exists()",
+          ".validate": "newData.hasChildren(['status']) && ((!data.exists() && (newData.child('status').val() == 'pending' || newData.child('status').val() == 'queued' || newData.child('status').val() == 'ringing')) || (data.exists() && newData.child('dryRun').val() == true))",
+          "status": {
+            ".validate": "newData.isString() && (newData.val() == 'pending' || newData.val() == 'queued' || newData.val() == 'ringing' || newData.val() == 'in-progress' || newData.val() == 'completed' || newData.val() == 'busy' || newData.val() == 'failed' || newData.val() == 'no-answer' || newData.val() == 'canceled')"
+          },
+          "sid": { ".validate": "newData.isString()" },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "toMasked": { ".validate": "newData.isString()" },
+          "dryRun": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "demo": {
+      ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() == 'tim' && !newData.exists()",
+
+      "devices": {
+        "$deviceId": {
+          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'pengendara' || root.child('users').child(auth.uid).child('role').val() == 'petugas' || root.child('users').child(auth.uid).child('role').val() == 'tim')",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() == 'tim'",
+          ".validate": "newData.hasChildren(['state', 'tiltDeg', 'rpm', 'speedKmh', 'engineOn', 'buzzer', 'lastSeen', 'source'])",
+          "name": { ".validate": "newData.isString()" },
+          "locationLabel": { ".validate": "newData.isString()" },
+          "locationLat": { ".validate": "newData.isNumber()" },
+          "locationLng": { ".validate": "newData.isNumber()" },
+          "state": {
+            ".validate": "newData.isString() && (newData.val() == 'NORMAL' || newData.val() == 'WASPADA' || newData.val() == 'JATUH')"
+          },
+          "tiltDeg": { ".validate": "newData.isNumber()" },
+          "rpm": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "speedKmh": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "engineOn": { ".validate": "newData.isBoolean()" },
+          "buzzer": {
+            ".validate": "newData.isString() && (newData.val() == 'OFF' || newData.val() == 'INTERMITTENT' || newData.val() == 'CONTINUOUS')"
+          },
+          "lastSeen": { ".validate": "newData.isNumber()" },
+          "source": { ".validate": "newData.isString()" },
+          "config": {
+            "tiltWarnDeg": { ".validate": "newData.isNumber()" },
+            "tiltFallDeg": { ".validate": "newData.isNumber()" },
+            "confirmMs": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "motionWindowMs": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "$other": { ".validate": false }
+          },
+          "rider": {
+            "name": { ".validate": "newData.isString()" },
+            "plate": { ".validate": "newData.isString()" },
+            "$other": { ".validate": false }
+          },
+          "$other": { ".validate": false }
+        }
+      },
+
+      "incidents": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'pengendara' || root.child('users').child(auth.uid).child('role').val() == 'petugas' || root.child('users').child(auth.uid).child('role').val() == 'tim')",
+        "$incidentId": {
+          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'pengendara' || root.child('users').child(auth.uid).child('role').val() == 'petugas' || root.child('users').child(auth.uid).child('role').val() == 'tim')",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() == 'tim' && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['deviceId', 'createdAt', 'peakTiltDeg', 'rpmAtFall', 'speedKmhAtFall', 'locationLabel', 'source', 'handling', 'call']) && $incidentId.beginsWith(newData.child('deviceId').val() + '-')",
+          "deviceId": { ".validate": "newData.isString() && newData.val().length > 0" },
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "peakTiltDeg": { ".validate": "newData.isNumber()" },
+          "rpmAtFall": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "speedKmhAtFall": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "locationLabel": { ".validate": "newData.isString()" },
+          "source": { ".validate": "newData.isString()" },
+          "handling": {
+            ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() == 'petugas' && data.exists()",
+            ".validate": "newData.hasChildren(['status', 'updatedAt']) && ((!data.exists() && newData.child('status').val() == 'BARU' && !newData.child('updatedBy').exists()) || (data.exists() && newData.child('updatedBy').isString() && newData.child('updatedBy').val().length > 0 && ((data.child('status').val() == 'BARU' && newData.child('status').val() == 'DITERIMA') || (data.child('status').val() == 'DITERIMA' && newData.child('status').val() == 'MENUJU_LOKASI') || (data.child('status').val() == 'MENUJU_LOKASI' && newData.child('status').val() == 'DI_LOKASI') || (data.child('status').val() == 'DI_LOKASI' && newData.child('status').val() == 'SELESAI'))))",
+            "status": {
+              ".validate": "newData.isString() && (newData.val() == 'BARU' || newData.val() == 'DITERIMA' || newData.val() == 'MENUJU_LOKASI' || newData.val() == 'DI_LOKASI' || newData.val() == 'SELESAI')"
+            },
+            "updatedAt": { ".validate": "newData.isNumber()" },
+            "updatedBy": { ".validate": "newData.isString() && newData.val().length > 0" },
+            "log": {
+              "$logId": {
+                ".validate": "newData.hasChildren(['status', 'by', 'at'])",
+                "status": { ".validate": "newData.isString()" },
+                "by": { ".validate": "newData.isString() && newData.val().length > 0" },
+                "at": { ".validate": "newData.isNumber()" },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
+          },
+          "call": {
+            ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'petugas' || root.child('users').child(auth.uid).child('role').val() == 'tim') && data.exists()",
+            ".validate": "newData.hasChildren(['status']) && ((!data.exists() && (newData.child('status').val() == 'pending' || newData.child('status').val() == 'queued' || newData.child('status').val() == 'ringing')) || (data.exists() && newData.child('dryRun').val() == true))",
+            "status": {
+              ".validate": "newData.isString() && (newData.val() == 'pending' || newData.val() == 'queued' || newData.val() == 'ringing' || newData.val() == 'in-progress' || newData.val() == 'completed' || newData.val() == 'busy' || newData.val() == 'failed' || newData.val() == 'no-answer' || newData.val() == 'canceled')"
+            },
+            "sid": { ".validate": "newData.isString()" },
+            "updatedAt": { ".validate": "newData.isNumber()" },
+            "toMasked": { ".validate": "newData.isString()" },
+            "dryRun": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

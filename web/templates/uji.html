@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261206b') }}">
+{% endblock %}
+
+{% block content %}
+<div class="app-shell">
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="header-left">
+        <div class="brand-strip">
+          <span class="brand-bar" aria-hidden="true"></span>
+          <h1 class="header-title">Simulator Uji</h1>
+          <span class="device-tag mono">ESP32-MTR-01 · /demo</span>
+        </div>
+        <div class="header-meta">
+          <span id="hdr-live-dot" class="live-dot" aria-hidden="true"></span>
+          <span id="hdr-demo-status">Menyiapkan simulator...</span>
+          <span aria-hidden="true">·</span>
+          <span id="hdr-clock" class="mono">--:--:-- WIB</span>
+          <span aria-hidden="true">·</span>
+          <span id="header-user-label"></span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <nav id="role-switcher" class="seg-group" aria-label="Pindah halaman peran" hidden>
+          <a class="seg-link" href="/pengendara">Pengendara</a>
+          <a class="seg-link" href="/petugas">Petugas</a>
+          <a class="seg-link" href="/uji" aria-current="page">Simulator Uji</a>
+        </nav>
+
+        <div class="seg-group" role="group" aria-label="Pilih tema tampilan">
+          <button type="button" id="btn-theme-dark" class="seg-btn seg-neutral" aria-pressed="true">Gelap</button>
+          <button type="button" id="btn-theme-light" class="seg-btn seg-neutral" aria-pressed="false">Terang</button>
+        </div>
+
+        <button type="button" id="btn-sound-toggle" class="btn-header btn-sound" aria-pressed="false">Suara: Mati</button>
+        <button type="button" id="btn-logout" class="btn-header">Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="global-banners">
+    <div id="banner-offline" class="banner-strip" data-tone="danger" role="status" hidden>
+      <span><strong>Terputus</strong> — Koneksi ke Firebase sedang terputus.</span>
+    </div>
+    <div class="banner-strip" data-tone="accent" role="status">
+      <span><strong>Data Simulasi (source: "simulasi")</strong> — Seluruh tombol di halaman ini hanya menulis ke jalur <code class="mono">/demo</code> dengan format identik ESP32 dan tidak menyentuh perangkat asli.</span>
+    </div>
+  </div>
+
+  <main class="app-main">
+    <section id="state-loading" class="state-panel" aria-live="polite">
+      <span class="state-kicker">Memuat Simulator</span>
+      <h2 class="state-title">Memeriksa hak akses peran Tim...</h2>
+      <p class="state-desc">Halaman Simulator Uji hanya dapat diakses oleh akun ber-role tim.</p>
+      <div class="skeleton-line"></div>
+    </section>
+
+    <section id="state-error" class="state-panel" data-tone="error" hidden>
+      <span class="state-kicker">Akses Ditolak</span>
+      <h2 id="error-title" class="state-title">Anda tidak punya akses ke halaman ini</h2>
+      <p id="error-desc" class="state-desc">Halaman Simulator Uji khusus untuk peran tim.</p>
+      <div class="btn-row">
+        <a class="btn btn-accent" href="/">Kembali ke Halaman Masuk</a>
+      </div>
+    </section>
+
+    <div id="uji-content" class="detail-stack" hidden>
+      <section id="card-phone-sensor" class="card sim-panel" aria-labelledby="hp-sensor-heading">
+        <div class="card-header">
+          <div>
+            <h2 id="hp-sensor-heading" class="card-label" style="color: var(--accent);">Mode Sensor HP (GPS + Akselerometer)</h2>
+            <p class="card-meta" style="margin: 4px 0 0;">Mengirim kemiringan &amp; lokasi HP langsung ke <code class="mono">/demo</code> sambil menunggu perangkat ESP32 siap.</p>
+          </div>
+          <span id="hp-sensor-badge" class="status-badge" data-status="NORMAL">NONAKTIF</span>
+        </div>
+
+        <div id="hp-https-warning" class="banner-strip" data-tone="warning" role="status" hidden>
+          <span><strong>Butuh HTTPS di HP</strong> — Anda membuka halaman ini di <code id="hp-origin-text" class="mono"></code>. Browser memblokir GPS &amp; Akselerometer pada HTTP IP lokal. Jalankan <code class="mono">cloudflared tunnel --url http://127.0.0.1:5001</code> di laptop lalu buka alamat HTTPS-nya di HP.</span>
+        </div>
+
+        <div id="hp-status-alert" class="banner-strip" data-tone="warning" role="status" hidden></div>
+
+        <dl class="detail-kv-list">
+          <div class="detail-kv-row">
+            <dt>Sudut Kemiringan HP (Terhadap Kalibrasi 0°)</dt>
+            <dd id="hp-tilt" class="mono">0.0°</dd>
+          </div>
+          <div class="detail-kv-row">
+            <dt>Kecepatan GPS &amp; Estimasi Putaran</dt>
+            <dd id="hp-speed-rpm" class="mono">0.0 km/jam · 0 RPM</dd>
+          </div>
+          <div class="detail-kv-row">
+            <dt>Koordinat &amp; Akurasi GPS</dt>
+            <dd id="hp-gps" class="mono">Menunggu izin lokasi</dd>
+          </div>
+          <div class="detail-kv-row">
+            <dt>Status Gerak &amp; Konfirmasi Jatuh</dt>
+            <dd id="hp-motion" class="mono">Siaga</dd>
+          </div>
+        </dl>
+
+        <div class="btn-row">
+          <button type="button" id="btn-hp-toggle" class="btn btn-accent">Mulai Sensor HP</button>
+          <button type="button" id="btn-hp-calibrate" class="btn" disabled>Kalibrasi Nol (0°)</button>
+          <button type="button" id="btn-hp-retry-gps" class="btn" disabled>Ambil GPS Ulang</button>
+          <button type="button" id="btn-hp-indoor-wheel" class="btn" aria-pressed="false">Roda Uji Ruangan: Mati</button>
+          <button type="button" id="btn-hp-reset-fall" class="btn btn-danger" disabled>Reset Status Jatuh (Manual)</button>
+        </div>
+      </section>
+
+      <section class="card sim-panel" aria-labelledby="scenarios-heading">
+        <div class="card-header">
+          <h2 id="scenarios-heading" class="card-label" style="color: var(--accent);">Enam Skenario Siap Pakai (Data Simulasi)</h2>
+          <span id="active-scenario-label" class="card-meta mono">Belum ada skenario dijalankan</span>
+        </div>
+
+        <div id="uji-scenario-grid" class="scenario-grid"></div>
+      </section>
+
+      <div class="uji-grid">
+        <section class="card" aria-labelledby="manual-heading">
+          <div class="card-header">
+            <h2 id="manual-heading" class="card-label">Pengisi Telemetri Manual (MMA845x &amp; Hall A3144)</h2>
+            <span class="status-badge">Data Simulasi</span>
+          </div>
+
+          <div class="range-field">
+            <div class="range-head">
+              <label for="slider-tilt">Sudut Kemiringan (MMA845x)</label>
+              <span id="val-tilt" class="mono">0.0°</span>
+            </div>
+            <input id="slider-tilt" class="range-input" type="range" min="0" max="90" step="0.5" value="0">
+            <span class="card-meta">Ambang default: Waspada 35° · Jatuh 65° (jika roda berputar)</span>
+          </div>
+
+          <div class="range-field">
+            <div class="range-head">
+              <label for="slider-rpm">Putaran Roda (Hall A3144)</label>
+              <span id="val-rpm" class="mono">0 RPM (0.0 km/jam)</span>
+            </div>
+            <input id="slider-rpm" class="range-input" type="range" min="0" max="500" step="5" value="0">
+          </div>
+
+          <div class="btn-row">
+            <button type="button" id="btn-wheel-toggle" class="btn btn-active" aria-pressed="true">Roda: Berputar</button>
+            <button type="button" id="btn-send-manual" class="btn">Kirim Telemetri</button>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" id="btn-sim-waspada" class="btn">Simulasikan WASPADA</button>
+            <button type="button" id="btn-sim-jatuh" class="btn btn-danger">Simulasikan JATUH</button>
+          </div>
+
+          <div style="border-top: 1px solid var(--border); padding-top: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <span class="card-meta">Hapus seluruh node <code class="mono">/demo</code> tanpa menyentuh perangkat nyata.</span>
+            <button type="button" id="btn-reset-demo" class="btn btn-danger">Reset Simulasi</button>
+          </div>
+        </section>
+
+        <div class="detail-stack">
+          <section class="card" aria-live="polite">
+            <div class="card-header">
+              <h2 class="card-label">Pantauan Langsung /demo &amp; Latensi (S5)</h2>
+              <span id="uji-device-badge" class="status-badge" data-status="NORMAL">KOSONG</span>
+            </div>
+
+            <dl class="detail-kv-list">
+              <div class="detail-kv-row">
+                <dt>Status Kendaraan (/demo)</dt>
+                <dd id="uji-live-state" class="mono">-</dd>
+              </div>
+              <div class="detail-kv-row">
+                <dt>Kemiringan / RPM / Kecepatan</dt>
+                <dd id="uji-live-metrics" class="mono">-</dd>
+              </div>
+              <div class="detail-kv-row">
+                <dt>Mesin &amp; Buzzer</dt>
+                <dd id="uji-live-actuators" class="mono">-</dd>
+              </div>
+              <div class="detail-kv-row">
+                <dt>Jumlah Kejadian (/demo/incidents)</dt>
+                <dd id="uji-live-inc-count" class="mono">0</dd>
+              </div>
+              <div class="detail-kv-row">
+                <dt>Latensi Terakhir (Target ≤ 5 dtk)</dt>
+                <dd id="uji-latency" class="mono">-</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-label">Log Pengujian Simulator</h2>
+              <span class="card-meta">Data simulasi</span>
+            </div>
+            <div id="uji-log-box" class="log-box mono" aria-live="polite">
+              <div>Siap menjalankan skenario uji ke /demo.</div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="dialog-confirm-reset" class="confirm-dialog" aria-labelledby="dialog-reset-title">
+    <span class="dialog-kicker">Reset Jalur Simulasi</span>
+    <h1 id="dialog-reset-title" class="dialog-title">Hapus seluruh data /demo?</h1>
+    <p class="dialog-desc">
+      Tindakan ini menghapus data perangkat dan riwayat kejadian simulasi di <code class="mono">/demo</code>. Data perangkat asli di <code class="mono">/devices</code> dan <code class="mono">/incidents</code> tidak akan terpengaruh.
+    </p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" class="btn" autofocus>Batal (Esc)</button>
+      <button type="submit" value="confirm" class="btn btn-danger">Ya, Reset Simulasi</button>
+    </form>
+  </dialog>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/uji.js', v='20261206b') }}"></script>
+{% endblock %}

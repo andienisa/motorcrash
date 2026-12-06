@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261206b') }}">
+{% endblock %}
+
+{% block content %}
+<div class="app-shell">
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="header-left">
+        <div class="brand-strip">
+          <span class="brand-bar" aria-hidden="true"></span>
+          <h1 class="header-title">Panel Petugas</h1>
+          <span class="device-tag mono">ESP32-MTR-01</span>
+        </div>
+        <div class="header-meta">
+          <span id="hdr-live-dot" class="live-dot" aria-hidden="true"></span>
+          <span id="hdr-active-summary">Memuat antrean...</span>
+          <span aria-hidden="true">·</span>
+          <span id="hdr-clock" class="mono">--:--:-- WIB</span>
+          <span aria-hidden="true">·</span>
+          <span id="header-user-label"></span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button type="button" id="btn-notify-perm" class="btn-header" hidden>Aktifkan Notifikasi</button>
+
+        <nav id="role-switcher" class="seg-group" aria-label="Pindah halaman peran" hidden>
+          <a class="seg-link" href="/pengendara">Pengendara</a>
+          <a class="seg-link" href="/petugas" aria-current="page">Petugas</a>
+          <a class="seg-link" href="/uji">Simulator Uji</a>
+        </nav>
+
+        <div class="seg-group" role="group" aria-label="Pilih tema tampilan">
+          <button type="button" id="btn-theme-dark" class="seg-btn seg-neutral" aria-pressed="true">Gelap</button>
+          <button type="button" id="btn-theme-light" class="seg-btn seg-neutral" aria-pressed="false">Terang</button>
+        </div>
+
+        <button type="button" id="btn-sound-toggle" class="btn-header btn-sound" aria-pressed="false">Suara: Mati</button>
+        <button type="button" id="btn-logout" class="btn-header">Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="global-banners">
+    <div id="banner-offline" class="banner-strip" data-tone="danger" role="status" hidden>
+      <span><strong>Terputus</strong> — Koneksi ke Firebase sedang terputus. Menampilkan data terakhir yang diterima.</span>
+    </div>
+    <div id="banner-tim-readonly" class="banner-strip" data-tone="warning" role="status" hidden>
+      <span><strong>Info Hak Akses</strong> — Anda masuk dengan peran <code>tim</code>. Aturan Firebase hanya mengizinkan peran <code>petugas</code> mengubah status penanganan.</span>
+    </div>
+  </div>
+
+  <main class="app-main">
+    <section id="state-loading" class="state-panel" aria-live="polite">
+      <span class="state-kicker">Memuat Data</span>
+      <h2 class="state-title">Menghubungkan antrean kejadian ke Firebase RTDB...</h2>
+      <p class="state-desc">Memeriksa peran petugas dan memasang listener real-time untuk kejadian jatuh.</p>
+      <div class="skeleton-line"></div>
+      <div class="skeleton-block"></div>
+    </section>
+
+    <section id="state-error" class="state-panel" data-tone="error" hidden>
+      <span class="state-kicker">Akses / Koneksi</span>
+      <h2 id="error-title" class="state-title">Tidak dapat membuka panel petugas</h2>
+      <p id="error-desc" class="state-desc">Anda tidak punya akses ke halaman ini.</p>
+      <div class="btn-row">
+        <button type="button" id="btn-retry" class="btn">Coba Lagi</button>
+        <a class="btn btn-accent" href="/">Kembali ke Halaman Masuk</a>
+      </div>
+    </section>
+
+    <div id="petugas-content" hidden>
+      <div class="petugas-mobile-tabs tab-strip" role="tablist" aria-label="Tampilan ponsel petugas">
+        <button type="button" id="mobile-tab-queue" class="tab-strip-btn" role="tab" aria-selected="true">Antrean</button>
+        <button type="button" id="mobile-tab-detail" class="tab-strip-btn" role="tab" aria-selected="false">Detail Aktif</button>
+      </div>
+
+      <div class="petugas-grid">
+        <aside id="pane-queue" class="card queue-panel" aria-labelledby="queue-heading">
+          <div class="card-header">
+            <h2 id="queue-heading" class="card-label">Antrean Kejadian (Terbaru di Atas)</h2>
+          </div>
+
+          <div class="tab-strip" role="tablist" aria-label="Filter antrean">
+            <button type="button" id="tab-queue-active" class="tab-strip-btn" role="tab" aria-selected="true">Aktif (0)</button>
+            <button type="button" id="tab-queue-history" class="tab-strip-btn" role="tab" aria-selected="false">Riwayat (0)</button>
+          </div>
+
+          <div id="queue-empty" class="state-panel" hidden>
+            <span class="state-kicker">Kosong</span>
+            <h3 class="state-title" style="font-size: 16px;">Tidak ada kejadian aktif saat ini</h3>
+            <p class="state-desc">Perangkat dalam kondisi normal atau semua kejadian telah selesai ditangani.</p>
+          </div>
+
+          <div id="queue-list" class="queue-list" role="listbox" aria-label="Daftar kejadian"></div>
+
+          <span class="card-meta">Petugas melihat semua kejadian dari perangkat terdaftar ESP32-MTR-01.</span>
+        </aside>
+
+        <section id="pane-detail" class="detail-stack" aria-live="polite">
+          <div id="detail-empty" class="state-panel" hidden>
+            <span class="state-kicker">Tidak Ada Pilihan</span>
+            <h2 class="state-title">Pilih kejadian dari antrean</h2>
+            <p class="state-desc">Kejadian jatuh baru akan muncul otomatis tanpa perlu menyegarkan halaman.</p>
+          </div>
+
+          <div id="detail-body" class="detail-stack" hidden>
+            <section id="detail-alert-card" class="card detail-alert-card" data-handling="BARU">
+              <div class="card-header">
+                <div>
+                  <span id="detail-kicker" class="card-label">Kejadian Terpilih · Belum Ditangani</span>
+                  <h2 id="detail-incident-id" class="status-hero-title mono" style="color: var(--text-primary); margin-top: 4px;">-</h2>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span id="detail-stopwatch" class="status-badge mono" title="Waktu respons sejak kejadian">00:00</span>
+                  <span class="status-badge" data-status="JATUH">JATUH</span>
+                </div>
+              </div>
+
+              <div id="detail-summary-line" class="card-meta mono" style="font-size: 13px; color: var(--text-primary);">
+                --:--:-- WIB · Puncak 0.0° · Kec. Sblm: 0.0 km/jam · Mesin diputus (kontrol lokal ESP32)
+              </div>
+            </section>
+
+            <div class="detail-two-col">
+              <section class="card">
+                <div class="card-header">
+                  <h3 class="card-label">Lokasi Terdaftar Perangkat</h3>
+                  <span id="detail-loc-age" class="card-meta mono">-</span>
+                </div>
+
+                <div class="map-frame">
+                  <div id="petugas-map" class="map-canvas"></div>
+                  <div id="petugas-map-empty" class="map-empty" hidden>
+                    <span class="map-empty-title">Lokasi belum tersedia</span>
+                    <span class="map-empty-desc">Koordinat lokasi terdaftar belum tersedia. Penanda 0,0 dilarang digambar.</span>
+                  </div>
+                </div>
+
+                <div class="location-meta-row">
+                  <span id="detail-loc-label" class="location-label-text">Lab PENS, Surabaya</span>
+                  <span id="detail-loc-coords" class="coord-text mono">-7.275640, 112.793755</span>
+                </div>
+
+                <div class="btn-row">
+                  <button type="button" id="btn-detail-copy" class="btn">Salin Koordinat</button>
+                  <a id="btn-detail-maps" class="btn btn-accent" href="https://maps.google.com/?q=-7.27564,112.793755" target="_blank" rel="noopener noreferrer">Buka Google Maps</a>
+                </div>
+              </section>
+
+              <div class="detail-stack">
+                <section id="card-rider-profile" class="card">
+                  <div class="card-header">
+                    <h3 class="card-label" style="color: var(--accent);">Profil Minimal Pengendara</h3>
+                    <span class="card-meta">Hanya tampil selama kejadian aktif</span>
+                  </div>
+                  <dl class="detail-kv-list">
+                    <div class="detail-kv-row">
+                      <dt>Nama</dt>
+                      <dd id="rider-name">[SIMULASI] Pengendara Uji 01</dd>
+                    </div>
+                    <div class="detail-kv-row">
+                      <dt>Plat Nomor</dt>
+                      <dd id="rider-plate" class="mono">L 1234 XY</dd>
+                    </div>
+                    <div class="detail-kv-row">
+                      <dt>Perangkat</dt>
+                      <dd id="rider-device" class="mono">ESP32-MTR-01</dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <section class="card">
+                  <div class="card-header">
+                    <h3 class="card-label">Panggilan Suara (Twilio)</h3>
+                    <span id="detail-call-sid" class="card-meta mono">SID: -</span>
+                  </div>
+                  <p id="detail-call-title" class="call-status-title">Siaga</p>
+                  <p id="detail-call-desc" class="status-subtitle">Panggilan suara dikirim ke kontak uji terdaftar.</p>
+                  <div class="call-steps">
+                    <div id="detail-call-step-1" class="call-step" data-active="false">1. Antre</div>
+                    <div id="detail-call-step-2" class="call-step" data-active="false">2. Berdering</div>
+                    <div id="detail-call-step-3" class="call-step" data-active="false">3. Diangkat</div>
+                  </div>
+                  <div class="btn-row" id="call-action-buttons">
+                    <button type="button" class="btn" data-call-status="ringing">Berdering</button>
+                    <button type="button" class="btn" data-call-status="in-progress">Diangkat</button>
+                    <button type="button" class="btn" data-call-status="completed">Selesai</button>
+                    <button type="button" class="btn" data-call-status="no-answer">Tdk Dijawab</button>
+                  </div>
+                  <div class="call-footnote">
+                    Sinkron otomatis dry-run saat penanganan berubah · Keberhasilan panggilan bukan tanda petugas di lokasi · Bukan ke layanan darurat resmi (112/118/119)
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <section class="card">
+              <div class="card-header">
+                <h3 class="card-label">Pembaruan Status Penanganan (Satu Arah · Khusus Petugas)</h3>
+                <span id="handling-write-feedback" class="card-meta"></span>
+              </div>
+
+              <ol id="petugas-stepper" class="stepper-list">
+                <li class="step-box" data-step="BARU"><span>1. BARU</span></li>
+                <li class="step-box" data-step="DITERIMA"><span>2. DITERIMA</span></li>
+                <li class="step-box" data-step="MENUJU_LOKASI"><span>3. MENUJU LOKASI</span></li>
+                <li class="step-box" data-step="DI_LOKASI"><span>4. DI LOKASI</span></li>
+                <li class="step-box" data-step="SELESAI"><span>5. SELESAI</span></li>
+              </ol>
+
+              <div class="btn-row" id="handling-action-buttons">
+                <button type="button" class="btn" data-target-status="DITERIMA">Terima Kejadian</button>
+                <button type="button" class="btn" data-target-status="MENUJU_LOKASI">Menuju Lokasi</button>
+                <button type="button" class="btn" data-target-status="DI_LOKASI">Tiba di Lokasi</button>
+                <button type="button" class="btn" data-target-status="SELESAI">Selesai (Konfirmasi)</button>
+              </div>
+
+              <div>
+                <div class="card-meta" style="margin-bottom: 6px;">Log Perubahan Penanganan:</div>
+                <ul id="handling-log-list" class="handling-log-list"></ul>
+              </div>
+            </section>
+
+            <section class="card" aria-label="Informasi hak akses Firebase">
+              <h3 class="card-label">Aturan Akses Firebase RTDB</h3>
+              <p class="card-meta" style="margin: 0;">
+                Petugas membaca kejadian di <code class="mono">/incidents</code>, memajukan field <code class="mono">/handling</code> satu langkah maju, dan menyinkronkan status panggilan <code class="mono">/call</code> mode uji (<code class="mono">dryRun: true</code>). Penulisan telemetri perangkat oleh petugas ditolak oleh rules.
+              </p>
+            </section>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="dialog-confirm-selesai" class="confirm-dialog" aria-labelledby="dialog-selesai-title">
+    <span class="dialog-kicker">Konfirmasi Penanganan</span>
+    <h1 id="dialog-selesai-title" class="dialog-title">Tandai kejadian SELESAI?</h1>
+    <p id="dialog-selesai-desc" class="dialog-desc">
+      Status penanganan tidak dapat dikembalikan setelah diubah ke SELESAI. Nama petugas dan waktu WIB akan dicatat pada log.
+    </p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" class="btn" autofocus>Batal (Esc)</button>
+      <button type="submit" value="confirm" class="btn btn-accent">Ya, Tandai Selesai</button>
+    </form>
+  </dialog>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="{{ url_for('static', filename='js/petugas.js', v='20261206b') }}"></script>
+{% endblock %}

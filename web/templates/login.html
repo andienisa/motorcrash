@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+  <header class="top-header">
+    <div class="top-header-inner">
+      <div class="brand-group">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1 class="brand-title">Deteksi Jatuh Sepeda Motor</h1>
+        <span class="brand-device mono">ESP32-MTR-01</span>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="btn-theme-toggle" class="btn-ghost" aria-label="Ganti mode gelap atau terang">
+          Mode Terang
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <aside class="safety-banner" role="note">
+      <strong>Pemberitahuan</strong>
+      Prototipe penelitian. Bukan layanan darurat. Hubungi 112 untuk keadaan darurat sungguhan.
+    </aside>
+
+    <section id="auth-card" class="auth-card" aria-labelledby="auth-heading">
+      <div class="auth-card-header">
+        <h2 id="auth-heading" class="auth-card-title">Akses Dashboard</h2>
+        <p class="auth-card-subtitle">Masuk dengan akun terdaftar atau daftar sebagai pengendara.</p>
+      </div>
+
+      <div class="tab-list" role="tablist" aria-label="Mode autentikasi">
+        <button
+          type="button"
+          id="tab-login"
+          class="tab-btn"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-login"
+        >
+          Masuk
+        </button>
+        <button
+          type="button"
+          id="tab-register"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-register"
+        >
+          Daftar
+        </button>
+      </div>
+
+      <div id="auth-alert" class="alert-box" role="alert" hidden></div>
+
+      <div id="panel-login" role="tabpanel" aria-labelledby="tab-login">
+        <form id="form-login" class="auth-form" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="login-email">Email</label>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              class="field-input"
+              autocomplete="email"
+              placeholder="nama@contoh.id"
+              required
+            >
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="login-password">Kata Sandi</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              class="field-input"
+              autocomplete="current-password"
+              placeholder="Masukkan kata sandi"
+              required
+            >
+          </div>
+          <button type="submit" id="btn-login-submit" class="btn-primary">Masuk</button>
+        </form>
+      </div>
+
+      <div id="panel-register" role="tabpanel" aria-labelledby="tab-register" hidden>
+        <form id="form-register" class="auth-form" novalidate>
+          <p class="role-note">
+            Pendaftaran mandiri hanya membuat akun <strong>Pengendara</strong>. Akun Petugas dan Tim dibuat oleh pengembang melalui Firebase Console.
+          </p>
+          <div class="field-group">
+            <label class="field-label" for="reg-name">Nama Lengkap</label>
+            <input
+              id="reg-name"
+              name="name"
+              type="text"
+              class="field-input"
+              autocomplete="name"
+              placeholder="Contoh: Pengendara Uji 01"
+              required
+            >
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="reg-email">Email</label>
+            <input
+              id="reg-email"
+              name="email"
+              type="email"
+              class="field-input"
+              autocomplete="email"
+              placeholder="nama@contoh.id"
+              required
+            >
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="reg-password">Kata Sandi</label>
+            <input
+              id="reg-password"
+              name="password"
+              type="password"
+              class="field-input"
+              autocomplete="new-password"
+              placeholder="Minimal 6 karakter"
+              minlength="6"
+              required
+            >
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="reg-password-confirm">Konfirmasi Kata Sandi</label>
+            <input
+              id="reg-password-confirm"
+              name="passwordConfirm"
+              type="password"
+              class="field-input"
+              autocomplete="new-password"
+              placeholder="Ulangi kata sandi"
+              minlength="6"
+              required
+            >
+          </div>
+          <button type="submit" id="btn-register-submit" class="btn-primary">Daftar sebagai Pengendara</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="tim-chooser" class="auth-card" aria-labelledby="chooser-heading" hidden>
+      <div class="chooser-header">
+        <div>
+          <h2 id="chooser-heading" class="auth-card-title">Pilih Halaman Tujuan</h2>
+          <p id="chooser-user-info" class="chooser-user">Masuk sebagai peran Tim</p>
+        </div>
+      </div>
+
+      <div class="chooser-list">
+        <a class="chooser-link" href="/pengendara">
+          <span class="chooser-link-title">Pengendara</span>
+          <span class="chooser-link-desc">Pantau status kendaraan, telemetri MMA845x &amp; Hall A3144, lokasi, dan penanganan.</span>
+        </a>
+        <a class="chooser-link" href="/petugas">
+          <span class="chooser-link-title">Petugas</span>
+          <span class="chooser-link-desc">Kelola antrean kejadian jatuh dan perbarui langkah penanganan ambulans.</span>
+        </a>
+        <a class="chooser-link" href="/uji">
+          <span class="chooser-link-title">Simulator Uji</span>
+          <span class="chooser-link-desc">Jalankan 6 skenario uji dan telemetri manual ke jalur simulasi.</span>
+        </a>
+      </div>
+
+      <div class="chooser-footer">
+        <button type="button" id="btn-logout-tim" class="btn-ghost">Keluar</button>
+      </div>
+    </section>
+
+    <p class="auth-footer-meta">
+      Kelompok 3 PENS · Sensor MMA845x &amp; Hall A3144 · Server Lokal Flask
+    </p>
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/login.js') }}"></script>
+{% endblock %}

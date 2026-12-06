@@ -1,0 +1,128 @@
+:root {
+  --bg-1: #121413;
+  --bg-2: #1A1E1C;
+  --bg-3: #171A18;
+  --surface-hover: #202422;
+  --border: #242825;
+  --border-strong: #343A36;
+  --accent: #FF6A13;
+  --accent-text: #121413;
+  --status-normal: #7FB069;
+  --status-normal-bg: #1B271A;
+  --status-waspada: #F2B705;
+  --status-waspada-bg: #272213;
+  --status-jatuh: #E5322D;
+  --status-jatuh-bg: #2A1616;
+  --text-primary: #E8E6DF;
+  --text-muted: #9E9D96;
+
+  --font-sans: "Bahnschrift", "Barlow Semi Condensed", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", monospace;
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+}
+
+[data-theme="light"] {
+  --bg-1: #F6F4EF;
+  --bg-2: #FCFBF8;
+  --bg-3: #FAF8F4;
+  --surface-hover: #EFECE4;
+  --border: #DED9CE;
+  --border-strong: #C9C3B6;
+  --accent: #F09667;
+  --accent-text: #1A1E1C;
+  --status-normal: #3C6E31;
+  --status-normal-bg: #C5DFBF;
+  --status-waspada: #8A6500;
+  --status-waspada-bg: #F3DFA2;
+  --status-jatuh: #A6201D;
+  --status-jatuh-bg: #EEB2AF;
+  --text-primary: #1A1E1C;
+  --text-muted: #5C5F5B;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-1);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Kerangka sementara untuk halaman Fase 0 yang belum dikerjakan */
+.skeleton-shell {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px 20px;
+}
+
+.skeleton-card {
+  background-color: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 24px;
+}
+
+.skeleton-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.skeleton-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  background-color: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.skeleton-link:hover {
+  border-color: var(--accent);
+  background-color: var(--surface-hover);
+}
+
+.skeleton-note {
+  color: var(--text-muted);
+  margin-top: 8px;
+}

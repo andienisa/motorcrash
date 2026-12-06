@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='20261206b') }}">
+{% endblock %}
+
+{% block content %}
+<div class="app-shell">
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="header-left">
+        <div class="brand-strip">
+          <span class="brand-bar" aria-hidden="true"></span>
+          <h1 class="header-title">Monitor Jatuh Motor</h1>
+          <span class="device-tag mono">ESP32-MTR-01</span>
+        </div>
+        <div class="header-meta">
+          <span id="hdr-live-dot" class="live-dot" aria-hidden="true"></span>
+          <span id="hdr-online-text">Memuat perangkat...</span>
+          <span aria-hidden="true">·</span>
+          <span id="hdr-clock" class="mono">--:--:-- WIB</span>
+          <span aria-hidden="true">·</span>
+          <span id="header-user-label"></span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <nav id="role-switcher" class="seg-group" aria-label="Pindah halaman peran" hidden>
+          <a class="seg-link" href="/pengendara" aria-current="page">Pengendara</a>
+          <a class="seg-link" href="/petugas">Petugas</a>
+          <a class="seg-link" href="/uji">Simulator Uji</a>
+        </nav>
+
+        <div class="seg-group" role="group" aria-label="Pilih tema tampilan">
+          <button type="button" id="btn-theme-dark" class="seg-btn seg-neutral" aria-pressed="true">Gelap</button>
+          <button type="button" id="btn-theme-light" class="seg-btn seg-neutral" aria-pressed="false">Terang</button>
+        </div>
+
+        <button type="button" id="btn-sound-toggle" class="btn-header btn-sound" aria-pressed="false">Suara: Mati</button>
+        <button type="button" id="btn-logout" class="btn-header">Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="global-banners">
+    <div id="banner-offline" class="banner-strip" data-tone="danger" role="status" hidden>
+      <span><strong>Terputus</strong> — Koneksi ke Firebase sedang terputus. Menampilkan data terakhir yang diterima.</span>
+    </div>
+    <div id="banner-sensor-hp" class="banner-strip" data-tone="accent" role="status" hidden>
+      <span id="hp-banner-text">Meminta izin GPS &amp; Akselerometer HP...</span>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" id="btn-hp-grant-motion" class="btn btn-accent" hidden>Izinkan Sensor Gerak HP</button>
+        <button type="button" id="btn-hp-calibrate" class="btn">Kalibrasi 0°</button>
+        <button type="button" id="btn-hp-retry-gps" class="btn">Ambil GPS Ulang</button>
+        <button type="button" id="btn-hp-indoor-wheel" class="btn" aria-pressed="false">Roda Uji: Mati</button>
+        <button type="button" id="btn-hp-reset-fall" class="btn btn-danger" hidden>Reset Jatuh</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="app-main">
+    <section id="state-loading" class="state-panel" aria-live="polite">
+      <span class="state-kicker">Memuat Data</span>
+      <h2 class="state-title">Memuat data sensor MMA845x &amp; Hall A3144...</h2>
+      <p class="state-desc">Memeriksa sesi masuk dan menghubungkan listener real-time ke Firebase Realtime Database.</p>
+      <div class="skeleton-line"></div>
+      <div class="skeleton-block"></div>
+    </section>
+
+    <section id="state-error" class="state-panel" data-tone="error" hidden>
+      <span class="state-kicker">Akses / Koneksi</span>
+      <h2 id="error-title" class="state-title">Tidak dapat menampilkan halaman</h2>
+      <p id="error-desc" class="state-desc">Anda tidak punya akses ke halaman ini.</p>
+      <div class="btn-row">
+        <button type="button" id="btn-retry" class="btn">Coba Lagi</button>
+        <a class="btn btn-accent" href="/">Kembali ke Halaman Masuk</a>
+      </div>
+    </section>
+
+    <div id="dashboard-content" hidden>
+      <div class="grid-pengendara-row" id="section-kondisi">
+        <section id="vehicle-status-card" class="card status-card" data-vehicle-state="NORMAL" aria-live="polite">
+          <div class="card-header">
+            <h2 id="status-card-kicker" class="card-label">Kondisi Motor Saat Ini</h2>
+            <span id="vehicle-badge" class="status-badge" data-status="NORMAL">NORMAL</span>
+          </div>
+
+          <div>
+            <p id="vehicle-hero-title" class="status-hero-title">NORMAL</p>
+            <p id="vehicle-hero-sub" class="status-subtitle">Menunggu data dari perangkat atau mode simulasi...</p>
+          </div>
+
+          <div class="telemetry-pair">
+            <div class="metric-block">
+              <span class="metric-caption">Sudut Kemiringan (MMA845x · ESP32)</span>
+              <div class="metric-value-row">
+                <span id="metric-tilt" class="metric-hero metric-hero-tilt mono">0.0°</span>
+              </div>
+              <span id="metric-tilt-note" class="metric-sub">Sensor kemiringan 3-sumbu MMA845x</span>
+            </div>
+
+            <div class="metric-block">
+              <span class="metric-caption">Kecepatan (GPS HP)</span>
+              <div class="metric-value-row">
+                <span id="metric-speed" class="metric-hero mono">0.0</span>
+                <span class="metric-unit">km/jam</span>
+              </div>
+              <span id="metric-rpm" class="metric-sub mono">0 RPM (Hall A3144 · Trigger Gerak → Berhenti)</span>
+            </div>
+          </div>
+
+          <div class="tilt-gauge">
+            <div class="tilt-track" aria-hidden="true">
+              <div id="tilt-fill" class="tilt-fill"></div>
+              <div id="marker-warn" class="tilt-marker tilt-marker-warn" style="left: 38.89%;"></div>
+              <div id="marker-fall" class="tilt-marker tilt-marker-fall" style="left: 72.22%;"></div>
+            </div>
+            <div class="tilt-labels mono">
+              <span>0°</span>
+              <span id="label-warn" class="tilt-label-warn">Waspada 35°</span>
+              <span id="label-fall" class="tilt-label-fall">Jatuh 65°</span>
+              <span>90°</span>
+            </div>
+          </div>
+
+          <div class="actuator-bar">
+            <span id="actuator-engine" class="actuator-item">Mesin aktif</span>
+            <span aria-hidden="true">·</span>
+            <span id="actuator-buzzer" class="actuator-item">Buzzer Siaga</span>
+            <span aria-hidden="true">·</span>
+            <span class="actuator-note">Kontrol lokal ESP32, tanpa kendali jarak jauh</span>
+          </div>
+        </section>
+
+        <section class="card" id="section-lokasi">
+          <div class="card-header">
+            <h2 class="card-label">Lokasi Terdaftar Perangkat</h2>
+            <span id="location-freshness" class="card-meta mono">Menunggu data</span>
+          </div>
+
+          <div class="map-frame">
+            <div id="pengendara-map" class="map-canvas"></div>
+            <div id="pengendara-map-empty" class="map-empty" hidden>
+              <span class="map-empty-title">Lokasi belum tersedia</span>
+              <span class="map-empty-desc">Koordinat lokasi terdaftar belum diisi atau bernilai 0,0. Penanda 0,0 dilarang digambar.</span>
+            </div>
+          </div>
+
+          <div class="location-meta-row">
+            <span id="location-label" class="location-label-text">Lokasi belum tersedia</span>
+            <span id="location-time" class="card-meta mono">--:--:-- WIB</span>
+          </div>
+          <div id="location-coords" class="coord-text mono">Belum ada koordinat</div>
+
+          <div class="btn-row">
+            <button type="button" id="btn-copy-coords" class="btn" disabled>Salin Koordinat</button>
+            <a id="btn-open-maps" class="btn btn-accent" href="https://maps.google.com/" target="_blank" rel="noopener noreferrer" aria-disabled="true">Buka Google Maps</a>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="stepper-heading">
+        <div class="card-header">
+          <h2 id="stepper-heading" class="card-label">Status Penanganan Kejadian (Hanya Baca)</h2>
+          <span id="handling-incident-ref" class="card-meta mono">Belum ada kejadian aktif</span>
+        </div>
+
+        <ol id="pengendara-stepper" class="stepper-list">
+          <li class="step-box" data-step="BARU"><span>1. BARU</span><span class="step-sub">Menunggu petugas</span></li>
+          <li class="step-box" data-step="DITERIMA"><span>2. DITERIMA</span><span class="step-sub">Petugas merespons</span></li>
+          <li class="step-box" data-step="MENUJU_LOKASI"><span>3. MENUJU LOKASI</span><span class="step-sub">Dalam perjalanan</span></li>
+          <li class="step-box" data-step="DI_LOKASI"><span>4. DI LOKASI</span><span class="step-sub">Penanganan di titik</span></li>
+          <li class="step-box" data-step="SELESAI"><span>5. SELESAI</span><span class="step-sub">Penanganan tuntas</span></li>
+        </ol>
+
+        <div id="handling-meta" class="card-meta">Belum ada pembaruan status penanganan dari petugas.</div>
+      </section>
+
+      <div class="grid-pengendara-row">
+        <section class="card" aria-labelledby="chart-heading">
+          <div class="card-header">
+            <h2 id="chart-heading" class="card-label">Grafik Telemetri 60 Detik Terakhir</h2>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-swatch" style="background: var(--status-normal);"></span>MMA845x (°)</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: var(--text-muted);"></span>Hall A3144 (RPM)</span>
+              <span class="legend-item"><span class="legend-swatch" style="background: var(--status-waspada);"></span>Waspada 35° / Jatuh 65°</span>
+            </div>
+          </div>
+
+          <div class="chart-wrap">
+            <svg id="telemetry-chart" class="chart-svg" viewBox="0 0 680 190" role="img" aria-label="Grafik sudut kemiringan dan RPM selama 60 detik terakhir">
+              <line id="chart-line-warn" x1="36" y1="100" x2="644" y2="100" stroke="#F2B705" stroke-width="1" stroke-dasharray="4 4"></line>
+              <line id="chart-line-fall" x1="36" y1="48" x2="644" y2="48" stroke="#E5322D" stroke-width="1" stroke-dasharray="4 4"></line>
+              <polyline id="chart-path-rpm" fill="none" stroke="#9E9D96" stroke-width="1.5" points=""></polyline>
+              <polyline id="chart-path-tilt" fill="none" stroke="#7FB069" stroke-width="2.5" points=""></polyline>
+              <text x="4" y="18" fill="#9E9D96" font-size="10" class="mono">90°</text>
+              <text id="chart-lbl-fall" x="4" y="52" fill="#E5322D" font-size="10" class="mono">65°</text>
+              <text id="chart-lbl-warn" x="4" y="104" fill="#F2B705" font-size="10" class="mono">35°</text>
+              <text x="4" y="168" fill="#9E9D96" font-size="10" class="mono">0°</text>
+              <text x="646" y="18" fill="#9E9D96" font-size="10" class="mono">500</text>
+              <text x="646" y="168" fill="#9E9D96" font-size="10" class="mono">0 RPM</text>
+              <text id="chart-time-start" x="36" y="184" fill="#9E9D96" font-size="10" class="mono">--:--:--</text>
+              <text id="chart-time-end" x="560" y="184" fill="#9E9D96" font-size="10" class="mono">--:--:-- WIB</text>
+            </svg>
+          </div>
+          <span class="card-meta">Data grafik dibentuk langsung dari pembaruan real-time selama halaman terbuka.</span>
+        </section>
+
+        <section class="card" aria-labelledby="call-heading">
+          <div class="card-header">
+            <h2 id="call-heading" class="card-label">Panggilan Suara (Twilio)</h2>
+            <span id="call-sid-badge" class="card-meta mono">SID: -</span>
+          </div>
+
+          <div>
+            <p id="call-status-title" class="call-status-title">Siaga (Menunggu Pemicu)</p>
+            <p id="call-status-desc" class="status-subtitle">Panggilan suara dikirim ke kontak uji terdaftar hanya saat JATUH terkonfirmasi.</p>
+          </div>
+
+          <div class="call-steps">
+            <div id="call-step-1" class="call-step" data-active="false">1. Antre</div>
+            <div id="call-step-2" class="call-step" data-active="false">2. Berdering</div>
+            <div id="call-step-3" class="call-step" data-active="false">3. Diangkat</div>
+          </div>
+
+          <div class="call-footnote">
+            Bukan panggilan ke layanan darurat resmi (112/118/119) · <span id="call-mode-note">Menunggu kejadian jatuh</span>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" id="section-riwayat" aria-labelledby="history-heading">
+        <div class="card-header">
+          <h2 id="history-heading" class="card-label">Riwayat Kejadian Perangkat (ESP32-MTR-01)</h2>
+          <button type="button" id="btn-export-csv" class="btn">Ekspor CSV</button>
+        </div>
+
+        <div id="history-empty" class="card-meta" hidden>Belum ada riwayat kejadian jatuh pada sumber data ini.</div>
+
+        <div id="history-table-wrap" tabindex="0" role="region" aria-labelledby="history-heading" class="table-wrapper">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Waktu WIB</th>
+                <th>ID Kejadian</th>
+                <th>Sudut Puncak</th>
+                <th>Kecepatan</th>
+                <th>Lokasi Terdaftar</th>
+                <th>Panggilan</th>
+                <th>Penanganan</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <nav class="mobile-bottom-nav" aria-label="Menu bawah pengendara">
+    <button type="button" class="mobile-nav-btn" data-scroll-target="section-kondisi" aria-current="true">Kondisi</button>
+    <button type="button" class="mobile-nav-btn" data-scroll-target="section-lokasi">Lokasi</button>
+    <button type="button" class="mobile-nav-btn" data-scroll-target="section-riwayat">Riwayat</button>
+  </nav>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="{{ url_for('static', filename='js/pengendara.js', v='20261206b') }}"></script>
+{% endblock %}

@@ -1,0 +1,23 @@
+# Rahasia dan konfigurasi lokal
+.env
+.env.*
+!.env.example
+*firebase-adminsdk*.json
+serviceAccountKey.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# OS dan editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Dokumen lokal yang tidak ikut di-push
+PRD.md
+*.docx
