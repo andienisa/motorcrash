@@ -1,0 +1,6 @@
+Flask==3.0.0
+python-dotenv==1.2.2
+
+# Dependensi Fase 3 (pasang dan pin versinya saat Fase 3 dimulai):
+# firebase-admin==
+# twilio==

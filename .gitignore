@@ -1,0 +1,22 @@
+# Variabel lingkungan (berisi nilai sensitif, jangan di-commit)
+.env
+.env.*
+!.env.example
+
+# Kunci service account Firebase (jangan pernah di-commit)
+*firebase-adminsdk*.json
+serviceAccount*.json
+service-account*.json
+
+# Lingkungan virtual & cache Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Log, berkas sementara, dan OS
+*.log
+.DS_Store
+Thumbs.db
