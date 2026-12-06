@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Penguji — Monitor Jatuh Motor{% endblock %}
+
+{% block content %}
+<div id="page-root" data-allowed-roles="tim">
+  <div id="guard-loading" class="center-shell">
+    <section class="panel-card">
+      <div class="state-box" aria-live="polite">
+        <p class="section-label">Memuat Halaman</p>
+        <p class="state-title">Memeriksa akses akun...</p>
+        <div class="skeleton-line"></div>
+        <div class="skeleton-line skeleton-line--short"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="guard-error" class="center-shell hidden">
+    <section class="panel-card">
+      <div class="state-box state-box--error" role="alert">
+        <p class="section-label">Koneksi / Akses</p>
+        <p class="state-title" id="guard-error-title">Gagal memuat halaman</p>
+        <p class="state-message" id="guard-error-message"></p>
+        <div class="action-row">
+          <button type="button" class="btn" data-action="retry">Coba Lagi</button>
+          <button type="button" class="btn" data-action="logout">Keluar</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="guard-denied" class="center-shell hidden">
+    <section class="panel-card">
+      <div class="state-box state-box--danger" role="alert">
+        <p class="section-label">Akses Ditolak</p>
+        <p class="state-title">Anda tidak punya akses ke halaman ini</p>
+        <p class="state-message" id="guard-denied-message">Peran akun Anda tidak diizinkan membuka halaman penguji.</p>
+        <div class="action-row">
+          <a id="guard-back-link" class="btn btn-primary" href="/">Kembali</a>
+          <button type="button" class="btn" data-action="logout">Keluar</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="guard-content" class="hidden">
+    <header class="stub-header">
+      <h1 class="stub-header-title">HALAMAN UJI</h1>
+      <button type="button" class="btn" data-action="logout">Keluar</button>
+    </header>
+    <main class="stub-main">
+      <section class="stub-card">
+        <p class="section-label">Kerangka Halaman Uji</p>
+        <p class="state-title">Akses diterima untuk halaman <span class="mono">/uji</span></p>
+        <p class="state-message">
+          Masuk sebagai: <span id="guard-user-name">-</span> (<span id="guard-user-role" class="mono">-</span>)
+        </p>
+      </section>
+    </main>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/page-guard-stub.js') }}"></script>
+{% endblock %}

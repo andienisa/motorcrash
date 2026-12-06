@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Masuk — Monitor Jatuh Motor{% endblock %}
+
+{% block content %}
+<main class="center-shell">
+  <section class="panel-card" aria-labelledby="login-heading">
+    <header class="brand-header">
+      <h1 id="login-heading" class="brand-title">MONITOR JATUH MOTOR</h1>
+      <p class="brand-subtitle">Dashboard prototipe kendaraan uji ESP32-MTR-01</p>
+    </header>
+
+    <div class="banner-warning" role="note">
+      Prototipe penelitian. Bukan layanan darurat. Hubungi 112 untuk keadaan darurat sungguhan.
+    </div>
+
+    <div id="login-loading" class="state-box" aria-live="polite">
+      <p class="section-label">Memeriksa Sesi</p>
+      <p class="state-title" id="login-loading-text">Menghubungkan ke Firebase Authentication...</p>
+      <div class="skeleton-line"></div>
+      <div class="skeleton-line skeleton-line--short"></div>
+    </div>
+
+    <div id="login-error" class="state-box state-box--error hidden" role="alert">
+      <p class="section-label">Gagal Masuk</p>
+      <p class="state-title" id="login-error-title">Terjadi kesalahan</p>
+      <p class="state-message" id="login-error-message"></p>
+      <div id="login-error-actions" class="action-row hidden">
+        <button type="button" class="btn" data-action="retry">Coba Lagi</button>
+        <button type="button" class="btn hidden" id="login-force-logout" data-action="logout">Keluar</button>
+      </div>
+    </div>
+
+    <form id="login-form" class="auth-form hidden" novalidate>
+      <div class="field-group">
+        <label for="email" class="field-label">Email</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          class="field-input"
+          autocomplete="email"
+          placeholder="nama@contoh.id"
+          required
+        >
+      </div>
+
+      <div class="field-group">
+        <label for="password" class="field-label">Kata Sandi</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          class="field-input"
+          autocomplete="current-password"
+          placeholder="Masukkan kata sandi"
+          required
+        >
+      </div>
+
+      <button type="submit" id="login-submit" class="btn btn-primary btn-full">
+        Masuk
+      </button>
+    </form>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+  import { initLoginPage } from "{{ url_for('static', filename='js/auth-guard.js') }}";
+  initLoginPage();
+</script>
+{% endblock %}

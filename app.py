@@ -14,10 +14,47 @@ app = Flask(
 )
 
 
+def _load_firebase_web_config():
+    """Mengambil hanya konfigurasi publik Firebase Web SDK dari variabel .env."""
+    return {
+        "apiKey": os.getenv("FIREBASE_API_KEY", "").strip(),
+        "authDomain": os.getenv("FIREBASE_AUTH_DOMAIN", "").strip(),
+        "databaseURL": os.getenv("FIREBASE_DATABASE_URL", "").strip(),
+        "projectId": os.getenv("FIREBASE_PROJECT_ID", "").strip(),
+        "storageBucket": os.getenv("FIREBASE_STORAGE_BUCKET", "").strip(),
+        "messagingSenderId": os.getenv("FIREBASE_MESSAGING_SENDER_ID", "").strip(),
+        "appId": os.getenv("FIREBASE_APP_ID", "").strip(),
+    }
+
+
+@app.context_processor
+def inject_firebase_config():
+    """Menyuntikkan konfigurasi Firebase Web SDK ke semua template HTML."""
+    return {"firebase_config": _load_firebase_web_config()}
+
+
 @app.route("/")
-def index():
-    """Menampilkan halaman awal kosong pada Fase 0 sebelum layar masuk dibangun."""
-    return render_template("index.html")
+def login_page():
+    """Menampilkan halaman masuk."""
+    return render_template("login.html")
+
+
+@app.route("/pengendara")
+def pengendara_page():
+    """Kerangka kosong halaman pengendara untuk verifikasi penjaga halaman."""
+    return render_template("pengendara.html")
+
+
+@app.route("/petugas")
+def petugas_page():
+    """Kerangka kosong halaman petugas untuk verifikasi penjaga halaman."""
+    return render_template("petugas.html")
+
+
+@app.route("/uji")
+def uji_page():
+    """Kerangka kosong halaman penguji untuk verifikasi penjaga halaman."""
+    return render_template("uji.html")
 
 
 if __name__ == "__main__":

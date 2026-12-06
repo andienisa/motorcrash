@@ -1,0 +1,281 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--bg-1);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.section-label {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-section);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.meta-text {
+  font-size: var(--text-meta);
+  color: var(--text-muted);
+}
+
+/* Tata letak halaman masuk dan kerangka penjaga halaman */
+.center-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.panel-card {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--bg-2);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+}
+
+.brand-header {
+  margin-bottom: var(--space-4);
+}
+
+.brand-title {
+  margin: 0 0 var(--space-1);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+}
+
+.brand-subtitle {
+  margin: 0;
+  font-size: var(--text-section);
+  color: var(--text-muted);
+}
+
+/* Banner prototipe wajib (M1) */
+.banner-warning {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--bg-3);
+  border: 1px solid var(--border-2);
+  border-left: 3px solid var(--status-waspada);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-section);
+  color: var(--text-primary);
+}
+
+/* Form masuk */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.field-label {
+  font-size: var(--text-section);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.field-input {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  background-color: var(--bg-1);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+}
+
+.field-input::placeholder {
+  color: var(--text-muted);
+}
+
+.field-input:focus {
+  border-color: var(--accent);
+}
+
+/* Tombol datar sesuai desain (tanpa gradasi / glow) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-2);
+  font-size: var(--text-section);
+  font-weight: 600;
+  cursor: pointer;
+  background-color: var(--surface-elevated);
+  color: var(--text-primary);
+}
+
+.btn:hover:not(:disabled) {
+  background-color: var(--border-2);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+/* Keadaan eksplisit: memuat & error (M4) */
+.state-box {
+  padding: var(--space-4);
+  background-color: var(--bg-3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+}
+
+.state-box--error {
+  border-color: var(--status-waspada);
+}
+
+.state-box--danger {
+  border-color: var(--status-jatuh);
+}
+
+.state-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.state-box--error .state-title {
+  color: var(--status-waspada);
+}
+
+.state-box--danger .state-title {
+  color: var(--status-jatuh);
+}
+
+.state-message {
+  margin: 0;
+  font-size: var(--text-section);
+  color: var(--text-muted);
+}
+
+.skeleton-line {
+  height: 12px;
+  margin-top: var(--space-3);
+  background-color: var(--border-1);
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-line--short {
+  width: 65%;
+}
+
+/* Kerangka sementara halaman terjaga (/pengendara, /petugas, /uji) */
+.stub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-6);
+  background-color: var(--bg-2);
+  border-bottom: 1px solid var(--border-2);
+}
+
+.stub-header-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.stub-main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+
+.stub-card {
+  background-color: var(--bg-2);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+}
+
+@media (max-width: 480px) {
+  .panel-card,
+  .stub-card {
+    padding: var(--space-4);
+  }
+
+  .stub-header,
+  .stub-main {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+}

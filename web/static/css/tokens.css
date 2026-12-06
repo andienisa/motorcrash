@@ -1,0 +1,42 @@
+/* Token tampilan mode Gelap sesuai PRD bagian 10.1 dan referensi desain */
+:root {
+  --bg-1: #121413;
+  --bg-2: #1A1E1C;
+  --bg-3: #171A18;
+  --surface-elevated: #1B201E;
+  --border-1: #202422;
+  --border-2: #242825;
+
+  --accent: #FF6A13;
+  --accent-hover: #FF7F33;
+  --accent-text: #121413;
+
+  --status-normal: #7FB069;
+  --status-waspada: #F2B705;
+  --status-jatuh: #E5322D;
+
+  --text-primary: #E8E6DF;
+  --text-muted: #9E9D96;
+
+  --font-sans: 'Bahnschrift', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Cascadia Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --text-hero: 52px;
+  --text-status: 30px;
+  --text-body: 15px;
+  --text-section: 13px;
+  --text-meta: 11px;
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --touch-min: 44px;
+}
