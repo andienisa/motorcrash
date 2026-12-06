@@ -34,7 +34,7 @@
       <div class="state-box state-box--danger" role="alert">
         <p class="section-label">Akses Ditolak</p>
         <p class="state-title">Anda tidak punya akses ke halaman ini</p>
-        <p class="state-message" id="guard-denied-message">Peran akun Anda tidak diizinkan membuka halaman pengendara.</p>
+        <p class="state-message" id="guard-denied-message">Halaman pengendara hanya untuk peran pengendara atau tim.</p>
         <div class="action-row">
           <a id="guard-back-link" class="btn btn-primary" href="/">Kembali</a>
           <button type="button" class="btn" data-action="logout">Keluar</button>
@@ -44,23 +44,123 @@
   </div>
 
   <div id="guard-content" class="hidden">
-    <header class="stub-header">
-      <h1 class="stub-header-title">PENGENDARA</h1>
-      <button type="button" class="btn" data-action="logout">Keluar</button>
-    </header>
-    <main class="stub-main">
-      <section class="stub-card">
-        <p class="section-label">Kerangka Halaman Pengendara</p>
-        <p class="state-title">Akses diterima untuk halaman <span class="mono">/pengendara</span></p>
-        <p class="state-message">
-          Masuk sebagai: <span id="guard-user-name">-</span> (<span id="guard-user-role" class="mono">-</span>)
-        </p>
+    <header id="app-header"></header>
+    <div id="disconnect-banner" class="disconnect-banner hidden" role="status">
+      Terputus dari Firebase. Menampilkan data terakhir yang diterima.
+    </div>
+
+    <main class="dashboard-main">
+      <div id="rider-error-box" class="state-box state-box--error hidden" role="alert">
+        <p class="section-label">Kesalahan Data / Akses</p>
+        <p class="state-title" id="rider-error-title">Gagal memuat data Firebase</p>
+        <p class="state-message" id="rider-error-message"></p>
+        <div class="action-row">
+          <button type="button" class="btn" data-action="retry">Coba Lagi</button>
+        </div>
+      </div>
+
+      <section id="rider-loading-state" class="surface-card" aria-live="polite">
+        <div class="state-box">
+          <p class="section-label">Memuat Data Kendaraan</p>
+          <p class="state-title">Menghubungkan ke telemetri ESP32-MTR-01...</p>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line skeleton-line--short"></div>
+        </div>
       </section>
+
+      <section id="rider-empty-state" class="surface-card hidden">
+        <div class="state-box">
+          <p class="section-label">M4 · Keadaan Kosong</p>
+          <p class="state-title">Belum ada data kendaraan</p>
+          <p class="state-message" id="rider-empty-message">
+            Perangkat ESP32-MTR-01 belum mengirim data pada sumber ini.
+          </p>
+        </div>
+      </section>
+
+      <div id="rider-dashboard" class="detail-stack hidden">
+        <div class="rider-grid">
+          <section id="rider-status-card" class="surface-card surface-card--normal" aria-labelledby="rider-status-title">
+            <div class="card-header-row">
+              <div>
+                <p class="section-label" id="rider-status-eyebrow">KONDISI MOTOR SAAT INI</p>
+                <h2 id="rider-status-title" class="status-hero-title is-normal">NORMAL</h2>
+                <p id="rider-status-sub" class="state-message">Orientasi stabil · Tidak ada indikasi jatuh terkonfirmasi</p>
+              </div>
+              <span id="rider-status-badge" class="status-badge status-badge--normal">NORMAL</span>
+            </div>
+
+            <div class="telemetry-pair">
+              <div>
+                <p class="metric-block-label" id="rider-tilt-label">Sudut Kemiringan (MMA845x)</p>
+                <p id="rider-tilt-value" class="hero-metric mono is-normal">0.0°</p>
+              </div>
+              <div>
+                <p class="metric-block-label" id="rider-speed-label">Kecepatan Estimasi (Hall A3144)</p>
+                <p class="hero-metric mono">
+                  <span id="rider-speed-value">0.0</span>
+                  <span class="hero-unit">km/jam</span>
+                </p>
+                <p id="rider-rpm-text" class="meta-text mono">0 RPM</p>
+              </div>
+            </div>
+
+            <div class="scale-wrap">
+              <div class="scale-track" aria-label="Skala sudut kemiringan 0 sampai 90 derajat">
+                <div id="rider-scale-fill" class="scale-fill" style="width: 0%;"></div>
+                <div id="rider-marker-warn" class="scale-marker scale-marker--warn" style="left: 38.9%;"></div>
+                <div id="rider-marker-fall" class="scale-marker scale-marker--fall" style="left: 72.2%;"></div>
+              </div>
+              <div class="scale-labels mono">
+                <span>0°</span>
+                <span id="rider-threshold-label">Ambang waspada 35° · Ambang jatuh 65°</span>
+                <span>90°</span>
+              </div>
+            </div>
+
+            <div class="actuator-bar">
+              <p id="rider-actuator-text" class="state-message">Mesin aktif · Buzzer: Siaga</p>
+              <p class="meta-text">Kontrol lokal ESP32, tanpa kendali jarak jauh</p>
+            </div>
+          </section>
+
+          <section class="surface-card" aria-labelledby="rider-location-title">
+            <div class="card-header-row">
+              <div>
+                <p class="section-label">M9 · Lokasi</p>
+                <h2 id="rider-location-title" class="state-title">Lokasi Terdaftar Perangkat</h2>
+              </div>
+              <span id="rider-conn-badge" class="status-badge">Offline</span>
+            </div>
+
+            <div class="location-box">
+              <p id="rider-loc-label" class="location-label-main">-</p>
+              <p id="rider-loc-coords" class="state-message mono">-</p>
+              <p id="rider-loc-device" class="meta-text">-</p>
+              <p id="rider-loc-seen" class="meta-text mono">-</p>
+            </div>
+          </section>
+        </div>
+
+        <div class="rider-grid">
+          <section class="surface-card" aria-labelledby="rider-handling-title">
+            <p class="section-label">M11 · Status Penanganan (Hanya Baca)</p>
+            <h2 id="rider-handling-title" class="state-title" style="margin-bottom: 12px;">Progres Petugas Ambulans</h2>
+            <div id="rider-stepper"></div>
+          </section>
+
+          <section class="surface-card" aria-labelledby="rider-call-title">
+            <p class="section-label">M10 · Panggilan Suara</p>
+            <h2 id="rider-call-title" class="state-title" style="margin-bottom: 12px;">Status Panggilan</h2>
+            <div id="rider-call-panel"></div>
+          </section>
+        </div>
+      </div>
     </main>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{{ url_for('static', filename='js/page-guard-stub.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/pengendara.js') }}"></script>
 {% endblock %}

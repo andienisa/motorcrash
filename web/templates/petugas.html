@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Petugas — Monitor Jatuh Motor{% endblock %}
+{% block title %}Panel Petugas — Monitor Jatuh Motor{% endblock %}
 
 {% block content %}
 <div id="page-root" data-allowed-roles="petugas,tim">
@@ -34,7 +34,7 @@
       <div class="state-box state-box--danger" role="alert">
         <p class="section-label">Akses Ditolak</p>
         <p class="state-title">Anda tidak punya akses ke halaman ini</p>
-        <p class="state-message" id="guard-denied-message">Peran akun Anda tidak diizinkan membuka halaman petugas.</p>
+        <p class="state-message" id="guard-denied-message">Halaman petugas hanya untuk peran petugas atau tim.</p>
         <div class="action-row">
           <a id="guard-back-link" class="btn btn-primary" href="/">Kembali</a>
           <button type="button" class="btn" data-action="logout">Keluar</button>
@@ -44,23 +44,148 @@
   </div>
 
   <div id="guard-content" class="hidden">
-    <header class="stub-header">
-      <h1 class="stub-header-title">PETUGAS AMBULANS</h1>
-      <button type="button" class="btn" data-action="logout">Keluar</button>
-    </header>
-    <main class="stub-main">
-      <section class="stub-card">
-        <p class="section-label">Kerangka Halaman Petugas</p>
-        <p class="state-title">Akses diterima untuk halaman <span class="mono">/petugas</span></p>
-        <p class="state-message">
-          Masuk sebagai: <span id="guard-user-name">-</span> (<span id="guard-user-role" class="mono">-</span>)
-        </p>
-      </section>
+    <header id="app-header"></header>
+    <div id="disconnect-banner" class="disconnect-banner hidden" role="status">
+      Terputus dari Firebase. Menampilkan data terakhir yang diterima.
+    </div>
+
+    <main class="dashboard-main">
+      <div id="petugas-error-box" class="state-box state-box--error hidden" role="alert">
+        <p class="section-label">Kesalahan Data / Akses</p>
+        <p class="state-title" id="petugas-error-title">Gagal memuat data Firebase</p>
+        <p class="state-message" id="petugas-error-message"></p>
+        <div class="action-row">
+          <button type="button" class="btn" data-action="retry">Coba Lagi</button>
+        </div>
+      </div>
+
+      <div class="petugas-mobile-tabs" role="tablist" aria-label="Tampilan ponsel petugas">
+        <button type="button" id="mobile-tab-queue" class="btn btn-primary" role="tab" aria-selected="true">
+          Antrean (<span id="mobile-active-count">0</span>)
+        </button>
+        <button type="button" id="mobile-tab-detail" class="btn" role="tab" aria-selected="false">
+          Detail Aktif
+        </button>
+      </div>
+
+      <div class="petugas-layout">
+        <section id="pane-queue" class="surface-card queue-panel petugas-pane" aria-labelledby="queue-heading">
+          <div>
+            <p class="section-label">M12 · Antrean Kejadian</p>
+            <h2 id="queue-heading" class="state-title">Daftar Kejadian (Terbaru di Atas)</h2>
+          </div>
+
+          <div class="queue-tabs" role="tablist" aria-label="Filter antrean">
+            <button type="button" id="tab-aktif" class="btn btn-primary" role="tab" aria-selected="true">
+              Aktif (<span id="count-aktif">0</span>)
+            </button>
+            <button type="button" id="tab-riwayat" class="btn" role="tab" aria-selected="false">
+              Riwayat (<span id="count-riwayat">0</span>)
+            </button>
+          </div>
+
+          <div id="queue-loading" class="state-box" aria-live="polite">
+            <p class="state-title">Memuat daftar kejadian...</p>
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line skeleton-line--short"></div>
+          </div>
+
+          <div id="queue-empty" class="state-box hidden">
+            <p class="state-title" id="queue-empty-title">Tidak ada kejadian aktif saat ini</p>
+            <p class="state-message" id="queue-empty-message">
+              Seluruh perangkat dalam kondisi normal atau kejadian telah selesai ditangani.
+            </p>
+          </div>
+
+          <div id="queue-list" class="queue-list hidden"></div>
+        </section>
+
+        <section id="pane-detail" class="detail-stack petugas-pane is-mobile-hidden" aria-labelledby="detail-heading">
+          <div id="detail-loading" class="surface-card">
+            <div class="state-box" aria-live="polite">
+              <p class="section-label">Memuat Detail</p>
+              <p class="state-title">Menyiapkan data kejadian...</p>
+              <div class="skeleton-line"></div>
+              <div class="skeleton-line skeleton-line--short"></div>
+            </div>
+          </div>
+
+          <div id="detail-empty" class="surface-card hidden">
+            <div class="state-box">
+              <p class="section-label">Detail Kejadian</p>
+              <p class="state-title">Belum ada kejadian dipilih</p>
+              <p class="state-message" id="detail-empty-message">
+                Pilih kejadian dari antrean atau tunggu kejadian baru masuk dari perangkat.
+              </p>
+            </div>
+          </div>
+
+          <div id="detail-content" class="detail-stack hidden">
+            <article id="detail-summary-card" class="surface-card">
+              <div class="card-header-row">
+                <div>
+                  <p class="section-label" id="detail-status-eyebrow">KEJADIAN TERPILIH</p>
+                  <h2 id="detail-heading" class="detail-id mono">-</h2>
+                </div>
+                <span id="detail-state-badge" class="status-badge status-badge--jatuh">JATUH</span>
+              </div>
+
+              <div class="summary-grid">
+                <div>
+                  <p class="metric-block-label">Waktu Deteksi (WIB)</p>
+                  <p id="detail-time" class="state-message mono">-</p>
+                  <p id="detail-device" class="meta-text mono">-</p>
+                </div>
+                <div>
+                  <p class="metric-block-label">Sudut Puncak</p>
+                  <p id="detail-tilt" class="metric-block-value mono">-</p>
+                </div>
+                <div>
+                  <p class="metric-block-label">Kecepatan &amp; RPM Saat Jatuh</p>
+                  <p id="detail-speed" class="state-message mono">-</p>
+                  <p id="detail-rpm" class="meta-text mono">-</p>
+                </div>
+                <div>
+                  <p class="metric-block-label">Status Aktuator Perangkat</p>
+                  <p class="state-message">Engine-stop lokal: AKTIF</p>
+                </div>
+              </div>
+            </article>
+
+            <div class="detail-two-col">
+              <article class="surface-card">
+                <p class="section-label">M14 · Lokasi Terdaftar Perangkat</p>
+                <div class="location-box">
+                  <p id="detail-location-label" class="location-label-main">-</p>
+                  <p id="detail-location-coords" class="meta-text mono">-</p>
+                </div>
+              </article>
+
+              <article class="surface-card">
+                <p class="section-label">M10 · Panggilan Suara</p>
+                <div id="detail-call-panel"></div>
+              </article>
+            </div>
+
+            <article class="surface-card">
+              <p class="section-label">M15 · Pembaruan Status Penanganan</p>
+              <div id="detail-stepper"></div>
+
+              <div class="action-row">
+                <button type="button" id="btn-advance-handling" class="btn btn-primary hidden">
+                  Terima Kejadian
+                </button>
+              </div>
+              <p id="handling-helper-note" class="meta-text" style="margin-top: 8px;"></p>
+            </article>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{{ url_for('static', filename='js/page-guard-stub.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/petugas.js') }}"></script>
 {% endblock %}

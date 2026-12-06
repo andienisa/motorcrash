@@ -576,36 +576,314 @@ input {
   color: var(--status-jatuh);
 }
 
-/* Kerangka sementara halaman terjaga (/petugas, /pengendara sebelum diganti) */
-.stub-header {
+/* Komponen bersama: panggilan suara & stepper 5 langkah */
+.call-status-title {
+  margin: 0 0 var(--space-2);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.call-status-title.is-ok {
+  color: var(--status-normal);
+}
+
+.call-status-title.is-warn {
+  color: var(--status-waspada);
+}
+
+.call-status-title.is-failed {
+  color: var(--status-jatuh);
+}
+
+.call-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-3);
+}
+
+.handling-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.step-pill {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-2);
+  background-color: var(--bg-3);
+  color: var(--text-muted);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.step-pill.is-done {
+  border-color: var(--border-2);
+  background-color: var(--surface-elevated);
+  color: var(--text-primary);
+}
+
+.step-pill.is-current-ok {
+  border-color: var(--status-normal);
+  color: var(--status-normal);
+  background-color: #162417;
+}
+
+.step-pill.is-current-accent {
+  border-color: var(--accent);
+  color: var(--accent);
+  background-color: #261810;
+}
+
+.step-pill.is-current-danger {
+  border-color: var(--status-jatuh);
+  color: var(--status-jatuh);
+  background-color: #2A1616;
+}
+
+/* Halaman /petugas (M12-M15) */
+.petugas-mobile-tabs {
+  display: none;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.petugas-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 384px) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.queue-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.queue-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.queue-card {
+  width: 100%;
+  text-align: left;
+  padding: var(--space-4);
+  background-color: var(--bg-3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.queue-card:hover {
+  background-color: var(--surface-elevated);
+}
+
+.queue-card.is-selected {
+  border-color: var(--accent);
+  background-color: var(--surface-elevated);
+}
+
+.queue-card.is-baru {
+  border-left: 3px solid var(--status-jatuh);
+}
+
+.queue-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-  min-height: 72px;
-  padding: var(--space-3) var(--space-6);
-  background-color: var(--bg-2);
-  border-bottom: 1px solid var(--border-2);
+  gap: var(--space-2);
 }
 
-.stub-header-title {
-  margin: 0;
-  font-size: 16px;
+.queue-card-status {
+  font-size: var(--text-meta);
   font-weight: 700;
   letter-spacing: 0.04em;
+  color: var(--accent);
 }
 
-.stub-main {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: var(--space-6);
+.queue-card.is-baru .queue-card-status {
+  color: var(--status-jatuh);
 }
 
-.stub-card {
-  background-color: var(--bg-2);
+.queue-card.is-selesai .queue-card-status {
+  color: var(--status-normal);
+}
+
+.detail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.detail-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.detail-id {
+  margin: 0 0 var(--space-2);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+/* Halaman /pengendara (M5-M11) */
+.rider-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 744fr) minmax(0, 504fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.status-hero-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-status);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.status-hero-title.is-normal {
+  color: var(--status-normal);
+}
+
+.status-hero-title.is-waspada {
+  color: var(--status-waspada);
+}
+
+.status-hero-title.is-jatuh {
+  color: var(--status-jatuh);
+}
+
+.telemetry-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin: var(--space-5) 0;
+}
+
+.hero-metric {
+  margin: 0;
+  font-size: var(--text-hero);
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--text-primary);
+}
+
+.hero-metric.is-normal {
+  color: var(--status-normal);
+}
+
+.hero-metric.is-waspada {
+  color: var(--status-waspada);
+}
+
+.hero-metric.is-jatuh {
+  color: var(--status-jatuh);
+}
+
+.hero-unit {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* Batang skala sudut 0-90 dengan penanda ambang */
+.scale-wrap {
+  margin-bottom: var(--space-4);
+}
+
+.scale-track {
+  position: relative;
+  height: 10px;
+  background-color: var(--bg-1);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  overflow: visible;
+}
+
+.scale-fill {
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background-color: var(--status-normal);
+  transition: width 120ms linear;
+}
+
+.scale-fill.is-waspada {
+  background-color: var(--status-waspada);
+}
+
+.scale-fill.is-jatuh {
+  background-color: var(--status-jatuh);
+}
+
+.scale-marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  transform: translateX(-1px);
+}
+
+.scale-marker--warn {
+  background-color: var(--status-waspada);
+}
+
+.scale-marker--fall {
+  background-color: var(--status-jatuh);
+}
+
+.scale-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--text-meta);
+  color: var(--text-muted);
+}
+
+.actuator-bar {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.location-box {
+  padding: var(--space-4);
+  background-color: var(--bg-3);
   border: 1px solid var(--border-2);
   border-radius: var(--radius-md);
-  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.location-label-main {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 @media (max-width: 900px) {
@@ -613,29 +891,49 @@ input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .uji-two-col {
+  .uji-two-col,
+  .petugas-layout,
+  .detail-two-col,
+  .rider-grid {
     grid-template-columns: 1fr;
+  }
+
+  .handling-stepper {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .petugas-mobile-tabs {
+    display: grid;
+  }
+
+  .petugas-pane.is-mobile-hidden {
+    display: none;
   }
 }
 
 @media (max-width: 480px) {
   .panel-card,
   .surface-card,
-  .stub-card,
   .modal-card {
     padding: var(--space-4);
   }
 
   .app-header-inner,
-  .dashboard-main,
-  .stub-header,
-  .stub-main {
+  .dashboard-main {
     padding-left: var(--space-3);
     padding-right: var(--space-3);
   }
 
   .scenario-grid,
-  .summary-grid {
+  .summary-grid,
+  .telemetry-pair,
+  .call-steps {
     grid-template-columns: 1fr;
+  }
+
+  .hero-metric {
+    font-size: 40px;
   }
 }

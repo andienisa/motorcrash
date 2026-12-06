@@ -94,17 +94,33 @@ export function getDataPaths(source) {
   };
 }
 
-export function subscribeServerTime(onOffset) {
-  return onValue(ref(db, ".info/serverTimeOffset"), (snapshot) => {
-    const val = snapshot.val();
-    onOffset(typeof val === "number" ? val : 0);
-  });
+export function subscribeServerTime(onOffset, onError = null) {
+  return onValue(
+    ref(db, ".info/serverTimeOffset"),
+    (snapshot) => {
+      const val = snapshot.val();
+      onOffset(typeof val === "number" ? val : 0);
+    },
+    (err) => {
+      if (typeof onError === "function") {
+        onError(err);
+      }
+    }
+  );
 }
 
-export function subscribeConnection(onConnected) {
-  return onValue(ref(db, ".info/connected"), (snapshot) => {
-    onConnected(Boolean(snapshot.val()));
-  });
+export function subscribeConnection(onConnected, onError = null) {
+  return onValue(
+    ref(db, ".info/connected"),
+    (snapshot) => {
+      onConnected(Boolean(snapshot.val()));
+    },
+    (err) => {
+      if (typeof onError === "function") {
+        onError(err);
+      }
+    }
+  );
 }
 
 export function isDeviceOnline(lastSeen, nowMs) {
@@ -484,4 +500,150 @@ export function initDashboardHeader({
       }
     },
   };
+}
+
+export function formatRegisteredLocation(primaryObj, deviceObj = null) {
+  const label =
+    (primaryObj && typeof primaryObj.locationLabel === "string" && primaryObj.locationLabel) ||
+    (deviceObj && typeof deviceObj.locationLabel === "string" && deviceObj.locationLabel) ||
+    "Lokasi belum tersedia";
+
+  const lat =
+    deviceObj && typeof deviceObj.locationLat === "number"
+      ? deviceObj.locationLat
+      : primaryObj && typeof primaryObj.locationLat === "number"
+        ? primaryObj.locationLat
+        : null;
+  const lng =
+    deviceObj && typeof deviceObj.locationLng === "number"
+      ? deviceObj.locationLng
+      : primaryObj && typeof primaryObj.locationLng === "number"
+        ? primaryObj.locationLng
+        : null;
+
+  const hasCoords =
+    typeof lat === "number" &&
+    Number.isFinite(lat) &&
+    typeof lng === "number" &&
+    Number.isFinite(lng) &&
+    !(lat === 0 && lng === 0);
+
+  return {
+    label,
+    coordsText: hasCoords ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : "Koordinat belum tersedia",
+  };
+}
+
+/**
+ * Merender panel panggilan suara (M10) berdasarkan pemetaan status Twilio (Bagian 8.3).
+ */
+export function renderCallPanel(containerEl, callData) {
+  if (!containerEl) return;
+  containerEl.innerHTML = "";
+
+  const status = callData && typeof callData.status === "string" ? callData.status : "pending";
+  const info = CALL_STATUS_INFO[status] || CALL_STATUS_INFO.pending;
+
+  const statusEl = document.createElement("p");
+  statusEl.className = "call-status-title";
+  if (!info.ok) {
+    statusEl.classList.add("is-failed");
+  } else if (status === "in-progress" || status === "completed") {
+    statusEl.classList.add("is-ok");
+  } else if (status === "queued" || status === "ringing") {
+    statusEl.classList.add("is-warn");
+  }
+
+  const timeSuffix =
+    callData && typeof callData.updatedAt === "number"
+      ? ` · ${formatWibTime(callData.updatedAt)}`
+      : "";
+  statusEl.textContent = `${info.text}${timeSuffix}`;
+
+  const contactEl = document.createElement("p");
+  contactEl.className = "state-message";
+  if (callData && typeof callData.toMasked === "string" && callData.toMasked.trim()) {
+    contactEl.textContent = `Tujuan: ${callData.toMasked}`;
+  } else {
+    contactEl.textContent = "Tujuan: kontak uji terdaftar (belum ada panggilan aktif)";
+  }
+
+  const stepsWrap = document.createElement("div");
+  stepsWrap.className = "call-steps";
+  const stepNames = ["1. Antre", "2. Berdering", "3. Diangkat"];
+  stepNames.forEach((stepLabel, idx) => {
+    const stepNum = idx + 1;
+    const item = document.createElement("div");
+    item.className = "step-pill";
+    if (info.step !== null && stepNum <= info.step) {
+      item.classList.add(stepNum === info.step ? "is-current-ok" : "is-done");
+    }
+    item.textContent = stepLabel;
+    stepsWrap.appendChild(item);
+  });
+
+  const metaEl = document.createElement("p");
+  metaEl.className = "meta-text mono";
+  const sidPart = `SID: ${callData && callData.sid ? callData.sid : "-"}`;
+  const dryRunPart = callData && callData.dryRun ? " · Mode uji dry-run" : "";
+  metaEl.textContent = `${sidPart}${dryRunPart}`;
+
+  const noteEl = document.createElement("p");
+  noteEl.className = "meta-text";
+  noteEl.textContent = "Bukan panggilan ke layanan darurat resmi (112/118/119)";
+
+  containerEl.append(statusEl, contactEl, stepsWrap, metaEl, noteEl);
+}
+
+/**
+ * Merender stepper penanganan 5 langkah (M11, M14).
+ */
+export function renderHandlingStepper(containerEl, handlingData) {
+  if (!containerEl) return;
+  containerEl.innerHTML = "";
+
+  const currentStatus =
+    handlingData && typeof handlingData.status === "string" ? handlingData.status : null;
+  const activeIdx = currentStatus ? HANDLING_STEPS.indexOf(currentStatus) : -1;
+
+  const list = document.createElement("div");
+  list.className = "handling-stepper";
+
+  HANDLING_STEPS.forEach((stepKey, idx) => {
+    const item = document.createElement("div");
+    item.className = "step-pill";
+    if (activeIdx >= 0) {
+      if (idx < activeIdx) {
+        item.classList.add("is-done");
+      } else if (idx === activeIdx) {
+        if (stepKey === "BARU") {
+          item.classList.add("is-current-danger");
+        } else if (stepKey === "SELESAI") {
+          item.classList.add("is-current-ok");
+        } else {
+          item.classList.add("is-current-accent");
+        }
+      }
+    }
+    const label = HANDLING_LABELS[stepKey] || stepKey;
+    item.textContent = `${idx + 1}. ${label}`;
+    list.appendChild(item);
+  });
+
+  const metaEl = document.createElement("p");
+  metaEl.className = "meta-text";
+  if (activeIdx >= 0) {
+    const parts = [`Status: ${HANDLING_LABELS[currentStatus] || currentStatus}`];
+    if (handlingData.updatedBy) {
+      parts.push(`Petugas: ${handlingData.updatedBy}`);
+    }
+    if (typeof handlingData.updatedAt === "number") {
+      parts.push(formatWibDateTime(handlingData.updatedAt));
+    }
+    metaEl.textContent = parts.join(" · ");
+  } else {
+    metaEl.textContent = "Belum ada kejadian aktif yang sedang ditangani.";
+  }
+
+  containerEl.append(list, metaEl);
 }
