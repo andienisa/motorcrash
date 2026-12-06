@@ -1,4 +1,4 @@
-import { onValue, ref, remove, set, update } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+import { get, onValue, ref, remove, set, update } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
 import { db } from "./firebase-client.js";
 import { guardPage } from "./auth-guard.js";
 import {
@@ -8,7 +8,6 @@ import {
   formatWibTime,
   initDashboardHeader,
   isDeviceOnline,
-  isPermissionDeniedError,
   openConfirmModal,
   subscribeConnection,
   subscribeServerTime,
@@ -66,6 +65,35 @@ function buildIncidentPayload({ createdAt, peakTiltDeg, rpmAtFall, speedKmhAtFal
   };
 }
 
+function getErrorCode(err) {
+  return err && typeof err.code === "string" && err.code ? err.code : "UNKNOWN";
+}
+
+function getErrorMessage(err) {
+  return err && typeof err.message === "string" && err.message
+    ? err.message
+    : "Terjadi kesalahan saat menulis ke Firebase.";
+}
+
+function logDemoWriteError(operation, path, payload, err) {
+  console.error(`[uji] Penulisan /demo gagal (${operation})`, {
+    code: getErrorCode(err),
+    message: getErrorMessage(err),
+    path,
+    payload,
+    error: err,
+  });
+}
+
+async function writeDemo(operation, path, payload, writerFn) {
+  try {
+    await writerFn();
+  } catch (err) {
+    logDemoWriteError(operation, path, payload, err);
+    throw err;
+  }
+}
+
 function startSimulatorPage({ profile }) {
   const headerEl = document.getElementById("app-header");
   const disconnectBannerEl = document.getElementById("disconnect-banner");
@@ -73,10 +101,12 @@ function startSimulatorPage({ profile }) {
   const errorTitle = document.getElementById("uji-error-title");
   const errorMessage = document.getElementById("uji-error-message");
   const feedbackBox = document.getElementById("uji-feedback");
+  const feedbackTitle = document.getElementById("uji-feedback-title");
   const feedbackMessage = document.getElementById("uji-feedback-message");
 
   const loadingEl = document.getElementById("uji-loading-state");
   const emptyEl = document.getElementById("uji-empty-state");
+  const emptyMessageEl = document.getElementById("uji-empty-message");
   const summaryEl = document.getElementById("uji-device-summary");
   const badgeEl = document.getElementById("uji-device-badge");
   const sumTiltEl = document.getElementById("uji-sum-tilt");
@@ -113,14 +143,19 @@ function startSimulatorPage({ profile }) {
   let latestIncidentId = null;
   let lastFallIncidentId = null;
   let lastNonZeroRpm = 312;
-  let activeScenario = null;
   let deviceLoaded = false;
 
   const getServerNow = () => Date.now() + serverOffsetMs;
 
-  function showFeedback(message) {
+  function showFeedback(message, { variant = "normal", title = null } = {}) {
+    feedbackBox.classList.remove("hidden", "state-box--error", "state-box--danger");
+    if (variant === "error") {
+      feedbackBox.classList.add("state-box--danger");
+      feedbackTitle.textContent = title || "Aksi simulasi gagal";
+    } else {
+      feedbackTitle.textContent = title || "Aksi simulasi berhasil";
+    }
     feedbackMessage.textContent = message;
-    feedbackBox.classList.remove("hidden");
   }
 
   function showError(title, message) {
@@ -134,7 +169,6 @@ function startSimulatorPage({ profile }) {
   }
 
   function setActiveScenario(scenarioNum) {
-    activeScenario = scenarioNum;
     scenarioButtons.forEach((btn) => {
       const isMatch = btn.dataset.scenario === String(scenarioNum);
       btn.classList.toggle("is-active-scenario", isMatch);
@@ -154,6 +188,16 @@ function startSimulatorPage({ profile }) {
     toggleWheelBtn.textContent = rpm > 0 ? "Roda berhenti (set 0 RPM)" : "Roda berputar";
   }
 
+  function syncIncidentMap(incidentsMap) {
+    currentIncidents = incidentsMap || {};
+    const sortedIds = Object.keys(currentIncidents).sort((a, b) => {
+      const tA = currentIncidents[a]?.createdAt || 0;
+      const tB = currentIncidents[b]?.createdAt || 0;
+      return tB - tA;
+    });
+    latestIncidentId = sortedIds[0] || null;
+  }
+
   function renderDeviceSummary() {
     const nowMs = getServerNow();
     if (!deviceLoaded) {
@@ -168,6 +212,13 @@ function startSimulatorPage({ profile }) {
       badgeEl.classList.add("hidden");
       summaryEl.classList.add("hidden");
       emptyEl.classList.remove("hidden");
+      if (incidentIds.length > 0) {
+        emptyMessageEl.textContent =
+          `Perangkat /demo/devices/${DEVICE_ID} belum ada, namun terdapat ${incidentIds.length} kejadian di /demo/incidents (terbaru: ${latestIncidentId}).`;
+      } else {
+        emptyMessageEl.textContent =
+          "Node /demo kosong. Pilih salah satu skenario atau kirim telemetri manual untuk memulai simulasi.";
+      }
       return;
     }
 
@@ -216,6 +267,17 @@ function startSimulatorPage({ profile }) {
     sumSourceEl.textContent = `source: "${currentDevice.source || "simulasi"}" · lastSeen: ${formatWibTime(currentDevice.lastSeen)}`;
   }
 
+  async function refreshDemoSnapshot() {
+    const [deviceSnap, incidentsSnap] = await Promise.all([
+      get(ref(db, DEMO_DEVICE_PATH)),
+      get(ref(db, DEMO_INCIDENTS_PATH)),
+    ]);
+    deviceLoaded = true;
+    currentDevice = deviceSnap.exists() ? deviceSnap.val() : null;
+    syncIncidentMap(incidentsSnap.exists() ? incidentsSnap.val() : {});
+    renderDeviceSummary();
+  }
+
   async function runScenario(num) {
     clearError();
     const nowMs = getServerNow();
@@ -223,76 +285,84 @@ function startSimulatorPage({ profile }) {
 
     try {
       if (num === 1) {
-        await set(
-          ref(db, DEMO_DEVICE_PATH),
-          buildDevicePayload({
-            state: "NORMAL",
-            tiltDeg: 4.2,
-            rpm: 312,
-            speedKmh: 32.4,
-            engineOn: true,
-            buzzer: "OFF",
-            lastSeen: nowMs,
-          })
+        const payload = buildDevicePayload({
+          state: "NORMAL",
+          tiltDeg: 4.2,
+          rpm: 312,
+          speedKmh: 32.4,
+          engineOn: true,
+          buzzer: "OFF",
+          lastSeen: nowMs,
+        });
+        await writeDemo("Skenario 1", DEMO_DEVICE_PATH, payload, () =>
+          set(ref(db, DEMO_DEVICE_PATH), payload)
         );
+        await refreshDemoSnapshot();
         sliderTilt.value = "4.2";
         sliderRpm.value = "312";
         updateSliderLabels();
         showFeedback("Skenario 1 (Berkendara Normal) ditulis ke /demo.");
       } else if (num === 2) {
-        await set(
-          ref(db, DEMO_DEVICE_PATH),
-          buildDevicePayload({
-            state: "WASPADA",
-            tiltDeg: 52,
-            rpm: 300,
-            speedKmh: 30.0,
-            engineOn: true,
-            buzzer: "INTERMITTENT",
-            lastSeen: nowMs,
-          })
+        const payload = buildDevicePayload({
+          state: "WASPADA",
+          tiltDeg: 52,
+          rpm: 300,
+          speedKmh: 30.0,
+          engineOn: true,
+          buzzer: "INTERMITTENT",
+          lastSeen: nowMs,
+        });
+        await writeDemo("Skenario 2", DEMO_DEVICE_PATH, payload, () =>
+          set(ref(db, DEMO_DEVICE_PATH), payload)
         );
+        await refreshDemoSnapshot();
         sliderTilt.value = "52";
         sliderRpm.value = "300";
         updateSliderLabels();
         showFeedback("Skenario 2 (Belok Tajam / WASPADA) ditulis ke /demo.");
       } else if (num === 3) {
-        await set(
-          ref(db, DEMO_DEVICE_PATH),
-          buildDevicePayload({
-            state: "NORMAL",
-            tiltDeg: 70,
-            rpm: 0,
-            speedKmh: 0,
-            engineOn: true,
-            buzzer: "OFF",
-            lastSeen: nowMs,
-          })
+        const payload = buildDevicePayload({
+          state: "NORMAL",
+          tiltDeg: 70,
+          rpm: 0,
+          speedKmh: 0,
+          engineOn: true,
+          buzzer: "OFF",
+          lastSeen: nowMs,
+        });
+        await writeDemo("Skenario 3", DEMO_DEVICE_PATH, payload, () =>
+          set(ref(db, DEMO_DEVICE_PATH), payload)
         );
+        await refreshDemoSnapshot();
         sliderTilt.value = "70";
         sliderRpm.value = "0";
         updateSliderLabels();
         showFeedback("Skenario 3 (Parkir Miring, roda diam → tetap NORMAL) ditulis ke /demo.");
       } else if (num === 4) {
+        const devicePayload = buildDevicePayload({
+          state: "JATUH",
+          tiltDeg: 78.4,
+          rpm: 0,
+          speedKmh: 0,
+          engineOn: false,
+          buzzer: "CONTINUOUS",
+          lastSeen: nowMs,
+        });
         const incident = buildIncidentPayload({
           createdAt: nowMs,
           peakTiltDeg: 78.4,
           rpmAtFall: 270,
           speedKmhAtFall: 28.0,
         });
-        await set(
-          ref(db, DEMO_DEVICE_PATH),
-          buildDevicePayload({
-            state: "JATUH",
-            tiltDeg: 78.4,
-            rpm: 0,
-            speedKmh: 0,
-            engineOn: false,
-            buzzer: "CONTINUOUS",
-            lastSeen: nowMs,
-          })
+        const incidentPath = `${DEMO_INCIDENTS_PATH}/${incident.id}`;
+
+        await writeDemo("Skenario 4 (device)", DEMO_DEVICE_PATH, devicePayload, () =>
+          set(ref(db, DEMO_DEVICE_PATH), devicePayload)
         );
-        await set(ref(db, `${DEMO_INCIDENTS_PATH}/${incident.id}`), incident.data);
+        await writeDemo("Skenario 4 (incident)", incidentPath, incident.data, () =>
+          set(ref(db, incidentPath), incident.data)
+        );
+        await refreshDemoSnapshot();
         lastFallIncidentId = incident.id;
         sliderTilt.value = "78.4";
         sliderRpm.value = "0";
@@ -301,36 +371,46 @@ function startSimulatorPage({ profile }) {
       } else if (num === 5) {
         const offlineSeen = nowMs - 30000;
         if (currentDevice) {
-          await update(ref(db, DEMO_DEVICE_PATH), { lastSeen: offlineSeen });
+          const patchPayload = { lastSeen: offlineSeen };
+          await writeDemo("Skenario 5 (update)", DEMO_DEVICE_PATH, patchPayload, () =>
+            update(ref(db, DEMO_DEVICE_PATH), patchPayload)
+          );
         } else {
-          await set(
-            ref(db, DEMO_DEVICE_PATH),
-            buildDevicePayload({
-              state: "NORMAL",
-              tiltDeg: 4.2,
-              rpm: 312,
-              speedKmh: 32.4,
-              engineOn: true,
-              buzzer: "OFF",
-              lastSeen: offlineSeen,
-            })
+          const payload = buildDevicePayload({
+            state: "NORMAL",
+            tiltDeg: 4.2,
+            rpm: 312,
+            speedKmh: 32.4,
+            engineOn: true,
+            buzzer: "OFF",
+            lastSeen: offlineSeen,
+          });
+          await writeDemo("Skenario 5 (seed)", DEMO_DEVICE_PATH, payload, () =>
+            set(ref(db, DEMO_DEVICE_PATH), payload)
           );
         }
+        await refreshDemoSnapshot();
         showFeedback("Skenario 5 (Perangkat Offline): lastSeen diubah menjadi 30 detik yang lalu.");
       } else if (num === 6) {
         const targetCreatedAt = nowMs;
         const reuseId = latestIncidentId || lastFallIncidentId;
         const targetId = reuseId || `${DEVICE_ID}-${targetCreatedAt}`;
-        const existing = reuseId ? currentIncidents[reuseId] : null;
+        const targetPath = `${DEMO_INCIDENTS_PATH}/${targetId}`;
+        const targetRef = ref(db, targetPath);
 
-        const payload = existing
+        const beforeSnap = await get(targetRef);
+        const existedBefore = beforeSnap.exists();
+        const statusBefore = existedBefore ? beforeSnap.val()?.handling?.status || null : null;
+        const existingData = existedBefore ? beforeSnap.val() : null;
+
+        const payload = existingData
           ? {
-              deviceId: existing.deviceId || DEVICE_ID,
-              createdAt: existing.createdAt || targetCreatedAt,
-              peakTiltDeg: existing.peakTiltDeg ?? 78.4,
-              rpmAtFall: existing.rpmAtFall ?? 270,
-              speedKmhAtFall: existing.speedKmhAtFall ?? 28.0,
-              locationLabel: existing.locationLabel || REGISTERED_LOCATION.locationLabel,
+              deviceId: existingData.deviceId || DEVICE_ID,
+              createdAt: existingData.createdAt || targetCreatedAt,
+              peakTiltDeg: existingData.peakTiltDeg ?? 78.4,
+              rpmAtFall: existingData.rpmAtFall ?? 270,
+              speedKmhAtFall: existingData.speedKmhAtFall ?? 28.0,
+              locationLabel: existingData.locationLabel || REGISTERED_LOCATION.locationLabel,
               source: "simulasi",
               handling: { status: "BARU", updatedAt: targetCreatedAt },
               call: { status: "pending", dryRun: false },
@@ -343,30 +423,63 @@ function startSimulatorPage({ profile }) {
             }).data;
 
         let createdCount = 0;
-        let rejectedDuplicateCount = 0;
+        let rejectedCount = 0;
+        let lastWriteError = null;
 
         for (let i = 0; i < 5; i += 1) {
           try {
-            await set(ref(db, `${DEMO_INCIDENTS_PATH}/${targetId}`), payload);
+            await set(targetRef, payload);
             createdCount += 1;
           } catch (err) {
-            if (isPermissionDeniedError(err)) {
-              rejectedDuplicateCount += 1;
-            } else {
-              throw err;
-            }
+            rejectedCount += 1;
+            lastWriteError = err;
+            logDemoWriteError(`Skenario 6 percobaan ${i + 1}/5`, targetPath, payload, err);
           }
+        }
+
+        const afterSnap = await get(targetRef);
+        await refreshDemoSnapshot();
+
+        if (!afterSnap.exists()) {
+          const errCode = getErrorCode(lastWriteError);
+          const errMsg = getErrorMessage(lastWriteError);
+          showFeedback(
+            `Penolakan terjadi saat node /${targetPath} tidak ada: ${createdCount} dibuat, ${rejectedCount} ditolak. Kode error: ${errCode} (${errMsg}).`,
+            { variant: "error", title: `Gagal menjalankan Skenario 6 (${errCode})` }
+          );
+          showError(
+            `Gagal menulis ke /${targetPath} (${errCode})`,
+            `Node tidak tersimpan (${createdCount} dibuat, ${rejectedCount} ditolak). Pesan Firebase: ${errMsg}`
+          );
+          return;
+        }
+
+        const statusAfter = afterSnap.val()?.handling?.status || null;
+        const revertedToBaru = existedBefore && statusBefore && statusBefore !== "BARU" && statusAfter === "BARU";
+
+        if (revertedToBaru) {
+          showFeedback(
+            `Gagal verifikasi idempotensi (${targetId}): ${createdCount} dibuat, ${rejectedCount} ditolak, namun handling.status kembali ke BARU (sebelumnya ${statusBefore}).`,
+            { variant: "error", title: "Status penanganan berubah ke BARU" }
+          );
+          return;
         }
 
         lastFallIncidentId = targetId;
         showFeedback(
-          `Skenario 6 (Kirim Ulang 5x ke ${targetId}): ${createdCount} dibuat, ${rejectedDuplicateCount} ditolak aturan Firebase karena ID sudah ada (berhasil, tanpa duplikasi).`
+          `ID ${targetId}: ${createdCount} dibuat, ${rejectedCount} ditolak. Node /${targetPath} terverifikasi ada dengan handling.status = ${statusAfter || "-"}.`
         );
       }
     } catch (err) {
+      const errCode = getErrorCode(err);
+      const errMsg = getErrorMessage(err);
+      showFeedback(
+        `Penulisan ke /demo gagal (${errCode}): ${errMsg}`,
+        { variant: "error", title: `Gagal menjalankan Skenario ${num} (${errCode})` }
+      );
       showError(
-        "Penulisan simulasi ditolak atau gagal",
-        err && err.message ? err.message : "Periksa koneksi atau aturan Firebase."
+        `Penulisan simulasi gagal (${errCode})`,
+        errMsg
       );
     }
   }
@@ -381,53 +494,60 @@ function startSimulatorPage({ profile }) {
 
     try {
       if (mode === "NORMAL") {
-        await set(
-          ref(db, DEMO_DEVICE_PATH),
-          buildDevicePayload({
-            state: "NORMAL",
-            tiltDeg,
-            rpm,
-            speedKmh,
-            engineOn: true,
-            buzzer: "OFF",
-            lastSeen: nowMs,
-          })
+        const payload = buildDevicePayload({
+          state: "NORMAL",
+          tiltDeg,
+          rpm,
+          speedKmh,
+          engineOn: true,
+          buzzer: "OFF",
+          lastSeen: nowMs,
+        });
+        await writeDemo("Manual NORMAL", DEMO_DEVICE_PATH, payload, () =>
+          set(ref(db, DEMO_DEVICE_PATH), payload)
         );
+        await refreshDemoSnapshot();
         showFeedback(`Telemetri manual NORMAL (${formatNumber(tiltDeg, 1)}°, ${rpm} RPM) dikirim ke /demo.`);
       } else if (mode === "WASPADA") {
-        await set(
-          ref(db, DEMO_DEVICE_PATH),
-          buildDevicePayload({
-            state: "WASPADA",
-            tiltDeg,
-            rpm,
-            speedKmh,
-            engineOn: true,
-            buzzer: "INTERMITTENT",
-            lastSeen: nowMs,
-          })
+        const payload = buildDevicePayload({
+          state: "WASPADA",
+          tiltDeg,
+          rpm,
+          speedKmh,
+          engineOn: true,
+          buzzer: "INTERMITTENT",
+          lastSeen: nowMs,
+        });
+        await writeDemo("Manual WASPADA", DEMO_DEVICE_PATH, payload, () =>
+          set(ref(db, DEMO_DEVICE_PATH), payload)
         );
+        await refreshDemoSnapshot();
         showFeedback(`Simulasi WASPADA (${formatNumber(tiltDeg, 1)}°, ${rpm} RPM) dikirim ke /demo.`);
       } else if (mode === "JATUH") {
+        const devicePayload = buildDevicePayload({
+          state: "JATUH",
+          tiltDeg,
+          rpm: 0,
+          speedKmh: 0,
+          engineOn: false,
+          buzzer: "CONTINUOUS",
+          lastSeen: nowMs,
+        });
         const incident = buildIncidentPayload({
           createdAt: nowMs,
           peakTiltDeg: tiltDeg,
           rpmAtFall: rpm,
           speedKmhAtFall: speedKmh,
         });
-        await set(
-          ref(db, DEMO_DEVICE_PATH),
-          buildDevicePayload({
-            state: "JATUH",
-            tiltDeg,
-            rpm: 0,
-            speedKmh: 0,
-            engineOn: false,
-            buzzer: "CONTINUOUS",
-            lastSeen: nowMs,
-          })
+        const incidentPath = `${DEMO_INCIDENTS_PATH}/${incident.id}`;
+
+        await writeDemo("Manual JATUH (device)", DEMO_DEVICE_PATH, devicePayload, () =>
+          set(ref(db, DEMO_DEVICE_PATH), devicePayload)
         );
-        await set(ref(db, `${DEMO_INCIDENTS_PATH}/${incident.id}`), incident.data);
+        await writeDemo("Manual JATUH (incident)", incidentPath, incident.data, () =>
+          set(ref(db, incidentPath), incident.data)
+        );
+        await refreshDemoSnapshot();
         lastFallIncidentId = incident.id;
         sliderRpm.value = "0";
         updateSliderLabels();
@@ -436,9 +556,15 @@ function startSimulatorPage({ profile }) {
         );
       }
     } catch (err) {
+      const errCode = getErrorCode(err);
+      const errMsg = getErrorMessage(err);
+      showFeedback(
+        `Gagal mengirim telemetri manual (${errCode}): ${errMsg}`,
+        { variant: "error", title: `Gagal mengirim telemetri (${errCode})` }
+      );
       showError(
-        "Gagal mengirim telemetri manual",
-        err && err.message ? err.message : "Periksa koneksi atau aturan Firebase."
+        `Gagal mengirim telemetri manual (${errCode})`,
+        errMsg
       );
     }
   }
@@ -469,7 +595,8 @@ function startSimulatorPage({ profile }) {
       confirmLabel: "Ya, Reset /demo",
       danger: true,
       onConfirm: async () => {
-        await remove(ref(db, "demo"));
+        await writeDemo("Reset simulasi", "demo", null, () => remove(ref(db, "demo")));
+        await refreshDemoSnapshot();
         setActiveScenario(null);
         lastFallIncidentId = null;
         showFeedback("Simulasi berhasil direset. Node /demo telah dihapus.");
@@ -501,7 +628,13 @@ function startSimulatorPage({ profile }) {
       },
       (err) => {
         loadingEl.classList.add("hidden");
-        showError("Gagal membaca /demo/devices", err ? err.message : "Izin ditolak.");
+        console.error("[uji] Gagal membaca /demo/devices", {
+          code: getErrorCode(err),
+          message: getErrorMessage(err),
+          path: DEMO_DEVICE_PATH,
+          error: err,
+        });
+        showError(`Gagal membaca /${DEMO_DEVICE_PATH} (${getErrorCode(err)})`, getErrorMessage(err));
       }
     )
   );
@@ -509,17 +642,17 @@ function startSimulatorPage({ profile }) {
     onValue(
       ref(db, DEMO_INCIDENTS_PATH),
       (snapshot) => {
-        currentIncidents = snapshot.exists() ? snapshot.val() : {};
-        const sortedIds = Object.keys(currentIncidents).sort((a, b) => {
-          const tA = currentIncidents[a]?.createdAt || 0;
-          const tB = currentIncidents[b]?.createdAt || 0;
-          return tB - tA;
-        });
-        latestIncidentId = sortedIds[0] || null;
+        syncIncidentMap(snapshot.exists() ? snapshot.val() : {});
         renderDeviceSummary();
       },
       (err) => {
-        showError("Gagal membaca /demo/incidents", err ? err.message : "Izin ditolak.");
+        console.error("[uji] Gagal membaca /demo/incidents", {
+          code: getErrorCode(err),
+          message: getErrorMessage(err),
+          path: DEMO_INCIDENTS_PATH,
+          error: err,
+        });
+        showError(`Gagal membaca /${DEMO_INCIDENTS_PATH} (${getErrorCode(err)})`, getErrorMessage(err));
       }
     )
   );
